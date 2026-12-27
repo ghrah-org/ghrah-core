@@ -1,6 +1,7 @@
 {
   "name": "@ghrah/core-ability-web",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "build": "pnpm typecheck && esbuild src/ability.ts --bundle --format=esm --target=es2022 --alias:vue=/shell/vue.js --external:/shell/vue.js --outfile=dist/ability.js",

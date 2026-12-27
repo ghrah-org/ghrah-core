@@ -53,3 +53,11 @@ Web 使用 Observer 正式交付的[宿主类型 0.2.0](web/src/vendor/ghrah-obs
 系统包 `ghrah-core` 0.3.0-alpha.0 修订 5 要求同一系列的 Kernel 0.1.0-alpha.0 修订至少为 4。可选包 `core-ability-web` 0.3.0-alpha.0 修订 3 提供 `ability.js`。能力服务定义为 [core-abilities.toml](core-abilities.toml)。
 
 本次交付保持 `core.sqlite3` 数据版本 46。程序归档不带实例数据库、外部能力安装根或用户配置。升级沿用原有 `data_dir` 和 `ability_install_root`。切回旧组合前须确认其仍能读取当前数据，保留所有业务记录与授权。
+
+## 许可与署名
+
+本仓项目源码采用 [Apache-2.0](LICENSE)。[REUSE.toml](REUSE.toml) 沿用原仓的版权声明，文件头和相邻 `.license` 文件中的明确标注优先。外部依赖和随附材料各自保留上游许可。
+
+本仓的 Git 历史保留了 chenxya、ChenXYA、AndrewY、YangBolin、pen-duo、xiaoke、Shuoxi、dev、gcw_Nw1A9fs8 的署名。完整贡献记录见 `git log`。此处按历史记录致谢，版权归各自权利人所有。
+
+随仓的 [Observer 宿主类型归档](web/src/vendor/ghrah-observer-web-0.2.0.tgz)保留上游 Apache-2.0 许可，版本和完整性摘要见 [Web 依赖锁](web/pnpm-lock.yaml)。

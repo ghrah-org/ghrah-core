@@ -1,6 +1,7 @@
 {
   "name": "@ghrah/core-protocol-tests",
   "private": true,
+  "license": "Apache-2.0",
   "engines": { "node": ">=26" },
   "scripts": {
     "test:history-protocol": "node --test tests/history_protocol.test.mjs"
