@@ -15,7 +15,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 PROJECT = Path(__file__).resolve().parents[1]
-KERNEL_WHEEL = "9628b9aea036ff04466b5d7e570f5010c34e4f027d7330e28f3691cc515af4d3"
+KERNEL_WHEEL = "482c59b6f54e170ac9f2bcc846c74bdbfe73524d7f3f3f5e35801ea1d7e52db7"
 OBSERVER_CLIENT = "985553ba3dc6f39db61b709f4c2e9a7d265f133db41b1c0802e9ae20700e38ca"
 HOST_TYPES = PROJECT / "web/src/vendor/ghrah-observer-web-0.2.0.tgz"
 HOST_SHA256 = "e814f3eadc3daa7f39e34ca032ec9185b83765e338560311ade8717af4199dba"
