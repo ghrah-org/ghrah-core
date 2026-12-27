@@ -16,6 +16,10 @@ from zipfile import ZipFile
 
 PROJECT = Path(__file__).resolve().parents[1]
 KERNEL_WHEEL = "9628b9aea036ff04466b5d7e570f5010c34e4f027d7330e28f3691cc515af4d3"
+OBSERVER_CLIENT = "985553ba3dc6f39db61b709f4c2e9a7d265f133db41b1c0802e9ae20700e38ca"
+HOST_TYPES = PROJECT / "web/src/vendor/ghrah-observer-web-0.2.0.tgz"
+HOST_SHA256 = "e814f3eadc3daa7f39e34ca032ec9185b83765e338560311ade8717af4199dba"
+CORE_RELEASE = "37a39a3228f9814af77f43efda28508062585ea8f866455556c6793d75b0e943"
 WEB_RELEASE = "b9417a4d8cb079624a531a8c52f360b97201be22988e68882cfd3cb059aac5db"
 
 
@@ -34,30 +38,48 @@ def _commit() -> str:
     return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=PROJECT, text=True).strip()
 
 
-def _build(project: Path, work: Path, output: Path, development: bool) -> dict:
-    folder = work / project.name
-    flags = ["--development"] if development else []
+def _build(project: Path, work: Path, output: Path, source: str | None) -> dict:
+    folder = work / ("core" if project == PROJECT else "web")
+    flags = [] if source else ["--development"]
     _run(work, "mei", "recipe", "build", project, "--out", folder, *flags)
     info = json.loads((folder / "build.json").read_bytes())
-    if info["target"] != "linux-x86_64" or info["source_mode"] != (
-        "development" if development else "commit"
+    if (
+        info["target"] != "linux-x86_64"
+        or not info["offline"]
+        or info["source_mode"] != ("commit" if source else "development")
+        or (source and {s["commit"] for s in info["sources"].values()} != {source})
     ):
         raise ValueError("构建来源或目标不符")
     (archive,) = (folder / "archives").glob("*.ghpkg")
     recipe = tomllib.loads((project / "ghrah/recipe.toml").read_text(encoding="utf-8"))
     ((name, package),) = recipe["packages"].items()
-    if (
-        name == "core-ability-web"
-        and (package["version"], package["revision"]) == ("0.3.0-alpha.0", 3)
-        and _sha(archive) != WEB_RELEASE
-    ):
-        raise ValueError("已发布的能力 Web 修订与本次构建内容不一致")
+    digest = _sha(archive)
+    if info["archives"] != {
+        name: {"file": archive.name, "size": archive.stat().st_size, "sha256": digest}
+    }:
+        raise ValueError("归档与构建回执不一致")
+    known = {
+        ("ghrah-core", "0.3.0-alpha.0", 5): CORE_RELEASE,
+        ("core-ability-web", "0.3.0-alpha.0", 3): WEB_RELEASE,
+    }
+    pin = known.get((name, package["version"], package["revision"]))
+    if pin and digest != pin:
+        raise ValueError(f"{name} 已交付修订的内容发生变化，请提高修订号")
     shutil.copyfile(archive, output / archive.name)
     shutil.copyfile(folder / "build.json", output / f"{name}.build.json")
-    return {name: {k: package[k] for k in ("version", "revision", "requires") if k in package}}
+    return {
+        name: {
+            **info["archives"][name],
+            "version": package["version"],
+            "revision": package["revision"],
+            "requires": package.get("requires", []),
+        }
+    }
 
 
-def _verify(wheel: Path, kernel: Path, wheelhouse: Path, work: Path, output: Path) -> dict:
+def _verify(
+    wheel: Path, kernel: Path, wheelhouse: Path, work: Path, output: Path, client: Path | None
+) -> dict:
     tools = PROJECT / "tools"
     run_lock = tools / "runtime-linux-x86_64.txt"
     test_lock = tools / "test-linux-x86_64.txt"
@@ -82,12 +104,15 @@ def _verify(wheel: Path, kernel: Path, wheelhouse: Path, work: Path, output: Pat
         raise ValueError("消费契约与 wheel 版本不一致")
     shutil.copyfile(definition, output / definition.name)
     shutil.copyfile(wheel, output / wheel.name)
+    shutil.copyfile(run_lock, output / run_lock.name)
     env = work / "env"
     py = env / "bin/python"
     _run(work, "uv", "venv", "--offline", "--python", sys.executable, env)
     install = ("uv", "pip", "install", "--offline", "--python", py)
     locked = (*install, "--require-hashes", "--find-links", wheelhouse, "-r")
-    _run(work, *locked, run_lock)
+    _run(
+        work, *install, "--no-index", "--find-links", wheelhouse, "--require-hashes", "-r", run_lock
+    )
     _run(work, *install, "--no-deps", kernel, wheel)
     _run(work, "uv", "pip", "check", "--python", py)
     _run(
@@ -99,9 +124,12 @@ def _verify(wheel: Path, kernel: Path, wheelhouse: Path, work: Path, output: Pat
         "import sys; from importlib.util import find_spec; "
         "from ghrah.project_runtime.core_management import SCHEMES; "
         "assert SCHEMES and not any(find_spec(k) for k in "
-        "('ghrah_subject','ghrah_service_manager','ghrah_observer_backend','pytest')); "
+        "('ghrah_subject','ghrah_service_manager','ghrah_observer_backend',"
+        "'ghrah_observer_client','pytest')); "
         "assert not any(k.startswith('ghrah_observer') for k in sys.modules)",
     )
+    probe = (py, "-I", "-B", tools / "check_observer.py")
+    _run(work, *probe)
     _run(work, *locked, run_lock, "-r", test_lock)
     _run(work, "uv", "pip", "check", "--python", py)
     suite = work / "suite"
@@ -118,6 +146,10 @@ def _verify(wheel: Path, kernel: Path, wheelhouse: Path, work: Path, output: Pat
     installed = env / "lib/python3.15/site-packages/ghrah"
     shutil.copytree(installed, suite / "src/ghrah")
     _run(suite, py, "-I", "-B", "-m", "pytest", "-q", "-W", "error", "--tb=short", "tests")
+    if client:
+        _run(work, *install, "--no-index", "--no-deps", client)
+        _run(work, "uv", "pip", "check", "--python", py)
+        _run(work, *probe, "--client")
     return {
         "wheel_version": meta["Version"],
         "dependencies": dependencies,
@@ -134,6 +166,7 @@ def main() -> None:
     parser.add_argument("--wheelhouse", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--with-web", action="store_true")
+    parser.add_argument("--observer-client", type=Path, help="另验独立发布客户端 wheel")
     parser.add_argument("--development", action="store_true")
     args = parser.parse_args()
     dest = args.out.absolute()
@@ -142,6 +175,11 @@ def main() -> None:
     kernel = args.kernel_wheel.resolve(strict=True)
     if _sha(kernel) != KERNEL_WHEEL:
         parser.error("Kernel wheel 与已验收版本不匹配")
+    client = args.observer_client.resolve(strict=True) if args.observer_client else None
+    if client and _sha(client) != OBSERVER_CLIENT:
+        parser.error("Observer 发布客户端与已验收版本不匹配")
+    if args.with_web and _sha(HOST_TYPES) != HOST_SHA256:
+        parser.error("Observer 宿主类型与已验收版本不匹配")
     for key in (
         "VIRTUAL_ENV",
         "UV_PROJECT_ENVIRONMENT",
@@ -160,8 +198,8 @@ def main() -> None:
         work = Path(tmp)
         output = Path(stage) / "release"
         output.mkdir()
-        packages = _build(PROJECT, work, output, args.development)
-        core = work / PROJECT.name / "stage"
+        packages = _build(PROJECT, work, output, source)
+        core = work / "core/stage"
         (wheel,) = (core / "lib/core").glob("*.whl")
         if (core / "services/core-abilities.toml").read_bytes() != (
             PROJECT / "core-abilities.toml"
@@ -177,15 +215,19 @@ def main() -> None:
         }
         if args.with_web:
             web = PROJECT / "web"
-            packages.update(_build(web, work, output, args.development))
-            receipt["host_types_sha256"] = _sha(web / "src/vendor/observer-host-v1.tgz")
+            packages.update(_build(web, work, output, source))
+            receipt["host_types_sha256"] = _sha(HOST_TYPES)
             receipt["pnpm_lock_sha256"] = _sha(web / "pnpm-lock.yaml")
             receipt["ability_js_sha256"] = _sha(work / "web/stage/web/core/ability.js")
-        receipt.update(_verify(wheel, kernel, args.wheelhouse.resolve(), work, output))
+        receipt.update(_verify(wheel, kernel, args.wheelhouse.resolve(), work, output, client))
+        if client:
+            receipt["observer_client_sha256"] = _sha(client)
         if source and _commit() != source:
             raise ValueError("构建期间源码发生变化")
         receipt["files"] = {p.name: _sha(p) for p in sorted(output.iterdir())}
         (output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+        checksums = "".join(f"{_sha(p)}  {p.name}\n" for p in sorted(output.iterdir()))
+        (output / "SHA256SUMS").write_text(checksums, encoding="utf-8")
         output.rename(dest)
 
 

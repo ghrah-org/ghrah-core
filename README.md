@@ -4,16 +4,34 @@ Core 负责 Agent 执行、消息、能力目录和持久化。Python 导入路�
 
 ## 离线构建与安装验证
 
-从干净的 Git 检出进入本目录。构建主机为 Linux x86_64，使用 CPython 3.15.2、uv、mei 和 Bubblewrap。将 `python3.15` 与 `mei` 加入 PATH。需要 Web 时另备 Node 26 和 pnpm 12。设置 `KERNEL_WHEEL` 为已验收的 Kernel 0.1.0a0 wheel 路径，`WHEELS` 为本地依赖目录。准备与 `uv-build-constraints.txt`、`tools/runtime-linux-x86_64.txt` 和 `tools/test-linux-x86_64.txt` 一致的本地 wheel 与离线缓存。Web 构建使用 `web/pnpm-lock.yaml` 锁定的离线依赖。
+从独立仓的干净检出根目录执行。构建主机为 Linux x86_64，使用 CPython 3.15.2、uv、mei 和 Bubblewrap。将 `python3.15` 与 `mei` 加入 PATH。需要 Web 时另备 Node 26 和 pnpm 12。设置 `KERNEL_WHEEL` 为已验收的 Kernel 0.1.0a0 wheel 路径，`WHEELS` 为本地依赖目录。准备与 `uv-build-constraints.txt`、`tools/runtime-linux-x86_64.txt` 和 `tools/test-linux-x86_64.txt` 一致的本地 wheel 与离线缓存。Web 构建使用 `web/pnpm-lock.yaml` 锁定的离线依赖。Linux 运行锁使用 PyYAML 6.0.5。将 `OBSERVER_CLIENT` 指向已验收的 `ghrah_observer_client-0.1.0-py3-none-any.whl`，将 `OUTPUT` 设为尚不存在的输出目录。
 
 ```sh
 uv run --offline --no-project --python 3.15.2 python -I -B tools/deliver.py \
-  --kernel-wheel "$KERNEL_WHEEL" --wheelhouse "$WHEELS" --out "$OUTPUT" --with-web
+  --kernel-wheel "$KERNEL_WHEEL" --wheelhouse "$WHEELS" --out "$OUTPUT" --with-web \
+  --observer-client "$OBSERVER_CLIENT"
+(cd "$OUTPUT" && sha256sum -c SHA256SUMS)
 ```
 
-只构建运行包时去掉 `--with-web`。输出使用新的目录。开发快照需显式指定 `--development`。两份配方也可以分别调用 `mei recipe build .` 和 `mei recipe build web`，用各自的 `--out` 指定不同目录。
+只验无界面运行包时去掉 `--with-web` 和 `--observer-client` 两个选项，此时不需要 Node 或 Observer。两个选项可单独启用。开发快照需显式指定 `--development`。两份配方也可以分别调用 `mei recipe build .` 和 `mei recipe build web`，用各自的 `--out` 指定不同目录。
 
 脚本核验 Kernel 摘要、wheel 元数据、能力定义与依赖。在空环境安装运行依赖与两个 wheel，检查无桌面导入，再安装测试依赖运行完整 Python 测试。通过后输出系统包、Core wheel、服务定义、Python 接口清单、样本、mei 记录与 `receipt.json`。回执记录源码提交、目标、程序包修订、数据版本和文件摘要。
+
+## 独立运行协议测试
+
+交付脚本在未安装客户端时验证拒绝 UI 的行为。指定客户端后还会核对首次登记和重复登记。另在仓库根目录安装刚交付的 wheel，运行 Node 对 Python 的历史查询测试。根目录锁只用于这组协议测试，Web 包保持独立。
+
+```sh
+uv venv --offline --python 3.15.2 .venv
+uv pip install --offline --no-index --require-hashes --find-links "$WHEELS" \
+  -r tools/runtime-linux-x86_64.txt
+uv pip install --offline --no-deps "$KERNEL_WHEEL" "$OUTPUT"/ghrah_core-*.whl
+uv pip check
+pnpm install --offline --frozen-lockfile --ignore-scripts
+pnpm run test:history-protocol
+pnpm --dir web install --offline --frozen-lockfile --ignore-scripts
+pnpm --dir web run build
+```
 
 ## 应用接入
 
@@ -26,9 +44,9 @@ python -I tools/check_consumer.py "$AGENT_SOURCE"
 python -I tools/check_distribution.py "$DISTRIBUTION"
 ```
 
-当运行描述中的 `observer_publication` 缺失或为 null 时，Core 不加载 Observer。选择能力界面时，宿主在打开数据库前核验异步接口 `publish_ui(caller, configuration, arguments)`。过渡期间沿用 `ghrah_observer_backend.publication` 的公开入口。缺少客户端或签名不兼容时拒绝启动。发布仍由客户端核实目标域和登记回执。
+当运行描述中的 `observer_publication` 缺失或为 null 时，Core 不加载 Observer。选择能力界面时，宿主在打开数据库前核验异步接口 `publish_ui(caller, configuration, arguments)`。独立客户端通过 `ghrah_observer_backend.publication` 兼容入口提供与 `ghrah_observer_client.publish_ui` 相同的函数，服务端安装代沿用原入口。缺少客户端或签名不兼容时拒绝启动。发布仍由客户端核实目标域和登记回执。
 
-Web 只使用 Observer 类型。本工程随附的过渡类型包来自源码提交 `4e101ec8`，可用 `python -I tools/host_archive.py "$SOURCE_REPO" "$TEMP_ARCHIVE"` 复建并与 `web/src/vendor/observer-host-v1.tgz` 比对。脚本只收录宿主类型、包说明与许可证。Vue 始终由宿主的 `/shell/vue.js` 提供。独立客户端和正式宿主类型包发布后需另行核对兼容性。
+Web 使用 Observer 正式交付的[宿主类型 0.2.0](web/src/vendor/ghrah-observer-web-0.2.0.tgz)。更新时同步核对 `web/package.json`、Web 依赖锁与交付脚本固定的 SHA-256。Vue 由宿主的 `/shell/vue.js` 提供。
 
 ## 程序升级与数据
 
