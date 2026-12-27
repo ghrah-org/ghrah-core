@@ -6,7 +6,7 @@ from ghrah.legacy.ability.access import AbilityAccess
 from ghrah.legacy.ability.records import BoundTool, JsonValue
 from ghrah.legacy.ability.requests import separate_reason
 from ghrah.legacy.ability.system_entries import (
-    EXECUTE_TOOL,
+    FORWARDERS,
     SCRIPT_RUNNERS,
     SKILL_LOADERS,
     exact_ref,
@@ -38,7 +38,7 @@ def resolve_invocation(
     ref, arguments, skill = declaration.ref, item.call.arguments, None
     if ref in SCRIPT_RUNNERS and not abilities.trusted_managed(ref):
         authorize_invocation(ManagedInvocation(declaration, ref, arguments), abilities, claim)
-    if ref in (EXECUTE_TOOL, *SKILL_LOADERS, *SCRIPT_RUNNERS):
+    if ref in (*FORWARDERS, *SKILL_LOADERS, *SCRIPT_RUNNERS):
         exact_ref(arguments.get("ref"))
         accepted = item.target_ref
         if accepted is None or accepted != accepted_target(claim, declaration, item.call):

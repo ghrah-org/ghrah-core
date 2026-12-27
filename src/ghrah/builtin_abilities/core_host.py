@@ -13,6 +13,7 @@ from ghrah.legacy.ability.system_entries import (
     SEARCH_SKILLS,
     SKILL_LOADERS,
     SKILL_SEARCH,
+    Core06,
 )
 from ghrah.legacy.agents.entity.directory import AgentRun
 from ghrah.legacy.agents.entity.termination import TurnCompletion
@@ -20,7 +21,7 @@ from ghrah.legacy.errors import CoreError
 
 CORE_PRINCIPAL = "local:core"
 BRANCH_INFO = ToolRef("ghrah.core", "0.1.0", "branch_info")
-_READS = (BRANCH_INFO, READ_PAYLOAD, SEARCH_SKILLS, SKILL_SEARCH, *SKILL_LOADERS)
+_READS = (BRANCH_INFO, READ_PAYLOAD, SEARCH_SKILLS, SKILL_SEARCH, *SKILL_LOADERS, *Core06.QUERIES)
 _ENTRIES = (*_READS, *SCRIPT_RUNNERS)
 _CONTRACT = "ghrah.core.local/v1"
 

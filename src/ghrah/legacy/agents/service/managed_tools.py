@@ -12,7 +12,7 @@ from ghrah.legacy.ability.records import (
 )
 from ghrah.legacy.ability.system_entries import (
     CONFIGURATION_ACTIONS,
-    EXECUTE_TOOL,
+    FORWARDERS,
     SCRIPT_RUNNERS,
     SKILL_LOADERS,
     exact_ref,
@@ -252,7 +252,7 @@ def accepted_target(claim: DeliveryClaim, tool: BoundTool | None, call: ToolCall
     policy = claim.tool_policy
     if (
         tool is None
-        or tool.ref not in (*CONFIGURATION_ACTIONS, EXECUTE_TOOL, *SKILL_LOADERS, *SCRIPT_RUNNERS)
+        or tool.ref not in (*CONFIGURATION_ACTIONS, *FORWARDERS, *SKILL_LOADERS, *SCRIPT_RUNNERS)
         or policy is None
     ):
         return None
@@ -273,7 +273,7 @@ def accepted_target(claim: DeliveryClaim, tool: BoundTool | None, call: ToolCall
     ):
         return ref
     if (
-        tool.ref == EXECUTE_TOOL
+        tool.ref in FORWARDERS
         and generic_target(ref)
         and any(item.effect not in ("skill", "script") for item in scope)
     ):

@@ -13,6 +13,7 @@ from ghrah.legacy.ability.system_entries import (
     EXECUTE_TOOL,
     RECALL_CONTEXT,
     UNBIND_MEMBER,
+    Core06,
 )
 from ghrah.legacy.agents.entity.directory import AgentTemplate
 from ghrah.legacy.agents.entity.model_usage import MeteredReply
@@ -140,7 +141,8 @@ async def test_default_binding_actions_take_effect_on_next_inherited_iteration(t
 
 
 @pytest.mark.parametrize("withdraw", [False, True])
-async def test_managed_end_task_settles_once_and_skips_remaining_calls(tmp_path, withdraw):
+@pytest.mark.parametrize("finish", [END_TASK, Core06.END_TASK])
+async def test_managed_end_task_settles_once_and_skips_remaining_calls(tmp_path, withdraw, finish):
     database = tmp_path / "core.sqlite3"
     with (
         open_core(database, templates=(AgentTemplate("worker"),)) as core,
@@ -148,13 +150,11 @@ async def test_managed_end_task_settles_once_and_skips_remaining_calls(tmp_path,
     ):
         agent = core.agents.create("Agent", "worker").agent_id
         refs = (
-            (END_TASK, BIND_MEMBER, INFO, CONVERSATION)
-            if withdraw
-            else (END_TASK, BIND_MEMBER, INFO)
+            (finish, BIND_MEMBER, INFO, CONVERSATION) if withdraw else (finish, BIND_MEMBER, INFO)
         )
         for ref in refs:
             core.abilities.grant(agent, ref)
-        core.abilities.bind(agent, "finish", END_TASK)
+        core.abilities.bind(agent, "finish", finish)
         session = core.contexts.create_branch(agent, "终止分支", "create")[0]["branch_id"]
         target = BranchTarget(agent, session)
         run = core.agents.attach_run(agent, "worker")
@@ -169,7 +169,7 @@ async def test_managed_end_task_settles_once_and_skips_remaining_calls(tmp_path,
             {"finish", "bind_member"},
             {"finish": {"error": "ABILITY_DENIED"}} if withdraw else None,
             {"bind_member"},
-            during=(lambda: core.abilities.revoke(agent, END_TASK)) if withdraw else None,
+            during=(lambda: core.abilities.revoke(agent, finish)) if withdraw else None,
         )
         result = await core.run_claim(claim, model, TurnSignal())
         assert result.reply.text == ("已结算" if withdraw else "原始结算文本")

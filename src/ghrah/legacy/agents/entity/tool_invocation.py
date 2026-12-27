@@ -3,9 +3,7 @@
 from dataclasses import dataclass
 
 from ghrah.legacy.ability.records import BoundTool, JsonValue, ToolRef
-from ghrah.legacy.ability.system_entries import (
-    EXECUTE_TOOL,
-)
+from ghrah.legacy.ability.system_entries import FORWARDERS
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,4 +19,4 @@ class ManagedInvocation:
     @property
     def forwarded(self) -> bool:
         """检查是否经按需调用入口转发到另一个 Operation。"""
-        return self.declaration.ref == EXECUTE_TOOL
+        return self.declaration.ref in FORWARDERS

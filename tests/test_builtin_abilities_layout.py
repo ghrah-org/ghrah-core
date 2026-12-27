@@ -13,6 +13,7 @@ from ghrah.legacy.core import open_core
 EXPECTED_PACKAGES = {
     "skill": ("ghrah.skill", "0.1.0"),
     "core_payload": ("ghrah.core", "0.5.0"),
+    "core_complete": ("ghrah.core", "0.6.0"),
     "ability_builder": ("ghrah.ability-builder", "0.1.1"),
     "cluster": ("ghrah.cluster", "0.1.0"),
     "core": ("ghrah.core", "0.1.0"),
@@ -25,6 +26,7 @@ EXPECTED_PACKAGES = {
 EXPECTED_OPERATION_FILES = {
     "skill": {"search_skills", "load_skill"},
     "core_payload": {"read_payload"},
+    "core_complete": {"branch_info", "read_payload", "search_tools", "describe_tool"},
     "core": {
         "branch_info",
         "describe_tool",
@@ -48,6 +50,10 @@ EXPECTED_HANDLER_REFS = {
     ToolRef("ghrah.skill", "0.1.0", "search_skills"),
     ToolRef("ghrah.skill", "0.1.0", "load_skill"),
     ToolRef("ghrah.core", "0.5.0", "read_payload"),
+    ToolRef("ghrah.core", "0.6.0", "read_payload"),
+    ToolRef("ghrah.core", "0.6.0", "branch_info"),
+    ToolRef("ghrah.core", "0.6.0", "search_tools"),
+    ToolRef("ghrah.core", "0.6.0", "describe_tool"),
     ToolRef("ghrah.core", "0.1.0", "branch_info"),
     ToolRef("ghrah.core", "0.1.0", "describe_tool"),
     ToolRef("ghrah.core", "0.1.0", "end_task"),

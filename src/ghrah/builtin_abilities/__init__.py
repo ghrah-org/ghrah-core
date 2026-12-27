@@ -18,11 +18,18 @@ BUILTIN_ROOT = Path(__file__).parent
 def core_tools(core: Core, library: AbilityLibrary) -> dict[ToolRef, ToolHandler]:
     """装配包内置成员的处理器，返回精确成员引用到处理器的映射。"""
     from ghrah.builtin_abilities import core as core_package
-    from ghrah.builtin_abilities import core_managed_discovery, core_payload, human_input, skill
+    from ghrah.builtin_abilities import (
+        core_complete,
+        core_managed_discovery,
+        core_payload,
+        human_input,
+        skill,
+    )
     from ghrah.legacy.ability.system_entries import READ_PAYLOAD
 
     return {
         **core_package.handlers(core, library),
+        **core_complete.handlers(core, library),
         **core_managed_discovery.handlers(core, library),
         **human_input.handlers(core, library),
         READ_PAYLOAD: core_payload.handler(core),

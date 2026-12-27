@@ -27,7 +27,8 @@ from ghrah.legacy.errors import CoreError
 from ghrah.legacy.mcp.runtime import Endpoint, McpTools
 
 
-async def test_plain_conversation_requires_model_support_and_explicit_grant(tmp_path):
+@pytest.mark.parametrize("version", ["0.1.0", "0.6.0"])
+async def test_plain_conversation_requires_model_support_and_explicit_grant(tmp_path, version):
     class Model:
         def __init__(self, *, supports_conversation):
             self.supports_conversation = supports_conversation
@@ -36,7 +37,7 @@ async def test_plain_conversation_requires_model_support_and_explicit_grant(tmp_
             assert not tools
             return "普通对话"
 
-    conversation = ToolRef("ghrah.core", "0.1.0", "conversation")
+    conversation = ToolRef("ghrah.core", version, "conversation")
     with (
         open_core(tmp_path / "core.sqlite3", templates=(AgentTemplate("test"),)) as core,
         closing(AbilityLibrary(core, None, core_tools)),

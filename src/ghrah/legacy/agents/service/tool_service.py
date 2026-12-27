@@ -5,7 +5,7 @@ from contextvars import ContextVar
 
 from ghrah.legacy.ability.access import AbilityAccess
 from ghrah.legacy.ability.records import BoundTool, JsonValue, ToolOutcome, ToolRef
-from ghrah.legacy.ability.system_entries import CONFIGURATION_ACTIONS, END_TASK
+from ghrah.legacy.ability.system_entries import COMPLETION_ACTIONS, CONFIGURATION_ACTIONS
 from ghrah.legacy.agents.entity.action_chain import StepKind
 from ghrah.legacy.agents.entity.directory import AgentRun
 from ghrah.legacy.agents.entity.execution import ActiveCall, TurnExecution
@@ -155,7 +155,7 @@ class TurnToolService:
         error = None
         try:
             invocation = resolve_invocation(self._abilities, claim, item)
-            if invocation.ref == END_TASK:
+            if invocation.ref in COMPLETION_ACTIONS:
                 self._complete_from_tool(execution, item, invocation, previous_text)
         except CoreError as exc:
             invocation = None

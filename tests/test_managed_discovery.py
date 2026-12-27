@@ -16,6 +16,7 @@ from ghrah.legacy.ability.system_entries import (
     LOAD_SKILL,
     SEARCH_SKILLS,
     SEARCH_TOOLS,
+    Core06,
 )
 from ghrah.legacy.agents.entity.directory import AgentTemplate
 from ghrah.legacy.agents.entity.model_usage import MeteredReply
@@ -148,7 +149,8 @@ async def test_managed_discovery_lists_exact_versions_and_executes_unbound_targe
 
 
 @pytest.mark.parametrize("withdraw", [None, "entry", "target"])
-async def test_managed_dispatch_checks_scope_and_both_live_grants(tmp_path, withdraw):
+@pytest.mark.parametrize("entry", [EXECUTE_TOOL, Core06.EXECUTE_TOOL])
+async def test_managed_dispatch_checks_scope_and_both_live_grants(tmp_path, withdraw, entry):
     host = EchoHost()
     with (
         open_core(tmp_path / "core.db", templates=(AgentTemplate("worker"),)) as core,
@@ -156,7 +158,7 @@ async def test_managed_dispatch_checks_scope_and_both_live_grants(tmp_path, with
     ):
         _declare(core, host)
         agent = core.agents.create("Agent", "worker").agent_id
-        for ref in (DIALOGUE, EXECUTE_TOOL, REF):
+        for ref in (DIALOGUE, entry, REF):
             core.abilities.grant(agent, ref)
         session = core.contexts.create_branch(agent, "工具范围", "create")[0]["branch_id"]
         target = BranchTarget(agent, session)
@@ -171,12 +173,12 @@ async def test_managed_dispatch_checks_scope_and_both_live_grants(tmp_path, with
                 if not any(isinstance(item, ToolResult) for item in inputs):
                     core.abilities.grant(agent, SECOND_REF)
                     if withdraw:
-                        core.abilities.revoke(agent, EXECUTE_TOOL if withdraw == "entry" else REF)
+                        core.abilities.revoke(agent, entry if withdraw == "entry" else REF)
                     return _reply(
                         call_id,
                         _execute("current", REF, value="authorized"),
                         _execute("new", SECOND_REF, value="outside"),
-                        _execute("recursive", EXECUTE_TOOL, value="outside"),
+                        _execute("recursive", entry, value="outside"),
                         *(() if withdraw else (_execute("invalid", REF),)),
                     )
                 results = {
@@ -193,7 +195,8 @@ async def test_managed_dispatch_checks_scope_and_both_live_grants(tmp_path, with
         assert len(host.calls) == (0 if withdraw else 1)
 
 
-async def test_managed_dispatch_never_replays_an_interrupted_call(tmp_path):
+@pytest.mark.parametrize("entry", [EXECUTE_TOOL, Core06.EXECUTE_TOOL])
+async def test_managed_dispatch_never_replays_an_interrupted_call(tmp_path, entry):
     database = tmp_path / "core.db"
     host, signal = EchoHost(), TurnSignal()
     host.block = True
@@ -215,7 +218,7 @@ async def test_managed_dispatch_never_replays_an_interrupted_call(tmp_path):
     ):
         _declare(core, host)
         agent = core.agents.create("Agent", "worker").agent_id
-        for ref in (EXECUTE_TOOL, DIALOGUE, REF):
+        for ref in (entry, DIALOGUE, REF):
             core.abilities.grant(agent, ref)
         session = core.contexts.create_branch(agent, "暂停测试", "create")[0]["branch_id"]
         target = BranchTarget(agent, session)

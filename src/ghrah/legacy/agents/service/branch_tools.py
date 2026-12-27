@@ -7,7 +7,7 @@ from ghrah.legacy.ability.binding_policy import name_conflict
 from ghrah.legacy.ability.records import BoundTool, ToolRef, valid_model_tool_name
 from ghrah.legacy.ability.requests import request_schema
 from ghrah.legacy.ability.system_entries import (
-    EXECUTE_TOOL,
+    FORWARDERS,
     LOAD_SKILL,
     RUN_SCRIPT,
     SCRIPT_RUNNERS,
@@ -32,7 +32,7 @@ def _binding(tool: BoundTool) -> BranchBinding:
 
 def tool_effect(abilities: AbilityAccess, ref: ToolRef) -> ToolEffect:
     """读取 Core 对工具当前效果类别的核定。"""
-    if ref == EXECUTE_TOOL or ref in SCRIPT_RUNNERS:
+    if ref in FORWARDERS or ref in SCRIPT_RUNNERS:
         return "dispatch"
     if ref == ASK:
         return "input"
@@ -127,7 +127,7 @@ def resolve_branch_tools(
         if name not in selected_names and name not in entries
     )
     reachable = []
-    if EXECUTE_TOOL.member in entries:
+    if any(tool.ref in FORWARDERS for tool in entries.values()):
         reachable.extend(
             ToolTarget(ref, tool_effect(abilities, ref))
             for ref in grants

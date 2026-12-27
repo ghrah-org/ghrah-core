@@ -15,11 +15,12 @@ from ghrah.legacy.ability.execution.skill_process import run_script_process
 from ghrah.legacy.ability.execution.trust import ExecutablePin, ScriptPin
 from ghrah.legacy.ability.records import AbilityPackage, JsonValue, ToolHandler, ToolRef, ToolSpec
 from ghrah.legacy.ability.system_entries import (
-    END_TASK,
+    COMPLETION_ACTIONS,
     READ_PAYLOAD,
     RECALL_CONTEXT,
     SYSTEM_ENTRIES,
     TRANSACTIONAL_ACTIONS,
+    Core06,
     exact_ref,
 )
 from ghrah.legacy.agents.entity.directory import AgentRun
@@ -45,7 +46,9 @@ _MANAGED_BUILTINS = (
     ASK,
     *SYSTEM_ENTRIES,
     DIRECTED_SEND,
-    END_TASK,
+    *COMPLETION_ACTIONS,
+    Core06.BRANCH_INFO,
+    Core06.READ_PAYLOAD,
 )
 
 
@@ -185,7 +188,10 @@ class AbilityLibrary:
             managed_declarations=declared | declarations,
             skill_scripts=scripts,
             skill_documents=skill_documents,
-            transactional_actions=declared.intersection(TRANSACTIONAL_ACTIONS),
+            # 新转调入口只接受账本派发，不装配可直接调用的占位处理器。
+            transactional_actions=declared.intersection(
+                (*TRANSACTIONAL_ACTIONS, Core06.EXECUTE_TOOL)
+            ),
         )
         changed = (self._available, self._rows) != (available, loaded)
         self._available = available

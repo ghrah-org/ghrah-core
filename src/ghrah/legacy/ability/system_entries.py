@@ -3,6 +3,25 @@
 from ghrah.legacy.ability.records import BoundTool, ToolRef, ToolSpec
 from ghrah.legacy.errors import CoreError
 
+
+class Core06:
+    """完整内建版本的精确引用，按声明、查询和轮次职责分组。"""
+
+    VERSION = "0.6.0"
+    CONVERSATION = ToolRef("ghrah.core", VERSION, "conversation")
+    BRANCH_INFO = ToolRef("ghrah.core", VERSION, "branch_info")
+    READ_PAYLOAD = ToolRef("ghrah.core", VERSION, "read_payload")
+    SEARCH_TOOLS = ToolRef("ghrah.core", VERSION, "search_tools")
+    DESCRIBE_TOOL = ToolRef("ghrah.core", VERSION, "describe_tool")
+    EXECUTE_TOOL = ToolRef("ghrah.core", VERSION, "execute_tool")
+    BIND_MEMBER = ToolRef("ghrah.core", VERSION, "bind_member")
+    UNBIND_MEMBER = ToolRef("ghrah.core", VERSION, "unbind_member")
+    END_TASK = ToolRef("ghrah.core", VERSION, "end_task")
+
+    QUERIES = (BRANCH_INFO, READ_PAYLOAD, SEARCH_TOOLS, DESCRIBE_TOOL)
+    SYSTEM = (SEARCH_TOOLS, DESCRIBE_TOOL, EXECUTE_TOOL, BIND_MEMBER, UNBIND_MEMBER)
+
+
 SEARCH_TOOLS, DESCRIBE_TOOL, SEARCH_SKILLS, LOAD_SKILL, EXECUTE_TOOL = (
     ToolRef("ghrah.core", "0.2.0", name)
     for name in ("search_tools", "describe_tool", "search_skills", "load_skill", "execute_tool")
@@ -21,9 +40,21 @@ BIND_MEMBER, UNBIND_MEMBER = (
 END_TASK = ToolRef("ghrah.core", "0.1.0", "end_task")
 READ_PAYLOAD = ToolRef("ghrah.core", "0.5.0", "read_payload")
 RECALL_CONTEXT = ToolRef("ghrah.core", "0.1.0", "recall_context")
-CONFIGURATION_ACTIONS = (BIND_MEMBER, UNBIND_MEMBER)
-TRANSACTIONAL_ACTIONS = (*CONFIGURATION_ACTIONS, END_TASK)
-SYSTEM_ENTRIES = (*DISCOVERY_ENTRIES, RUN_SCRIPT, *CONFIGURATION_ACTIONS, *SKILL_ENTRIES)
+FORWARDERS = (EXECUTE_TOOL, Core06.EXECUTE_TOOL)
+BIND_ACTIONS = (BIND_MEMBER, Core06.BIND_MEMBER)
+UNBIND_ACTIONS = (UNBIND_MEMBER, Core06.UNBIND_MEMBER)
+CONFIGURATION_ACTIONS = (*BIND_ACTIONS, *UNBIND_ACTIONS)
+COMPLETION_ACTIONS = (END_TASK, Core06.END_TASK)
+TRANSACTIONAL_ACTIONS = (*CONFIGURATION_ACTIONS, *COMPLETION_ACTIONS)
+# 已有系统名沿用原选择顺序。新入口仅在自身得到授权时可供选择。
+SYSTEM_ENTRIES = (
+    *DISCOVERY_ENTRIES,
+    RUN_SCRIPT,
+    BIND_MEMBER,
+    UNBIND_MEMBER,
+    *SKILL_ENTRIES,
+    *Core06.SYSTEM,
+)
 _DEDICATED = {(ref.package, ref.member) for ref in SYSTEM_ENTRIES} | {
     ("ghrah.core", "conversation"),
     ("ghrah.core", "branch_info"),
