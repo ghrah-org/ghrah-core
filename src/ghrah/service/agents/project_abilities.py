@@ -1,6 +1,7 @@
 """项目成员的授权与工具名称管理。"""
 
 from ghrah.entity import ActionOutcome
+from ghrah.legacy.validation import identifier
 from ghrah.service.ability import AbilityAccessService, InstanceMembersService
 
 
@@ -17,13 +18,23 @@ class ProjectAbilityService:
         self._members = members
         self._access = access
 
-    def grant(self, *, agent_id: str, ref: dict) -> ActionOutcome:
+    def grant(self, *, agent_id: str, ref: dict, expected_revision: str) -> ActionOutcome:
         """按成员的当前版本授予绑定。"""
-        return _changed(self._members.set_member_bound(agent_id=agent_id, ref=ref, bind=True))
+        identifier(expected_revision, "成员修订")
+        return _changed(
+            self._members.set_member_bound(
+                agent_id=agent_id, ref=ref, bind=True, expected_revision=expected_revision
+            )
+        )
 
-    def revoke(self, *, agent_id: str, ref: dict) -> ActionOutcome:
+    def revoke(self, *, agent_id: str, ref: dict, expected_revision: str) -> ActionOutcome:
         """移除成员绑定并保留可见性。"""
-        return _changed(self._members.set_member_bound(agent_id=agent_id, ref=ref, bind=False))
+        identifier(expected_revision, "成员修订")
+        return _changed(
+            self._members.set_member_bound(
+                agent_id=agent_id, ref=ref, bind=False, expected_revision=expected_revision
+            )
+        )
 
     def bind(self, *, agent_id: str, ref: dict, name: str) -> ActionOutcome:
         """把工具别名绑定到获准的成员。"""

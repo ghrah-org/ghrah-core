@@ -136,6 +136,8 @@ async def test_ability_mutations_report_only_real_changes_and_rollback(applicati
     agent = core.agents.create("助手", "worker").agent_id
 
     async def call(action, **kwargs):
+        if action in {"ability_grant", "ability_revoke", "ability_members_update"}:
+            kwargs["expected_revision"] = (await call("ability_inspect", ref=REF)).value["revision"]
         return await app.host.invoke(ADMIN, action, {"agent_id": agent, **kwargs})
 
     async def twice(action, **kwargs):
@@ -175,7 +177,8 @@ async def test_ability_mutations_report_only_real_changes_and_rollback(applicati
     assert repeated.reported_effect == "NO_EFFECT" and repeated.value == saved.value
     await twice("ability_unbind", name=REF["member"])
     await twice("ability_revoke", ref=REF)
-    members = [{"ref": REF, "visible": True, "bind": True}]
+    await call("ability_grant", ref=REF)
+    members = [{"ref": REF, "visible": True, "bind": False}]
     await twice("ability_members_update", members=members)
     snapshot = core.abilities.instance_member_snapshot(agent)
     with pytest.raises(ProviderFault) as duplicate:
@@ -212,7 +215,12 @@ async def test_production_ability_calls_do_not_enter_legacy_dispatch(application
         patch.object(app.abilities, "import_action", side_effect=AssertionError("导入再次分发")),
         patch.object(core.abilities, "grant", wraps=core.abilities.grant) as grant,
     ):
-        await app.host.invoke(ADMIN, "ability_grant", {"agent_id": agent, "ref": REF})
+        status = await app.host.invoke(ADMIN, "ability_inspect", {"agent_id": agent, "ref": REF})
+        await app.host.invoke(
+            ADMIN,
+            "ability_grant",
+            {"agent_id": agent, "ref": REF, "expected_revision": status.value["revision"]},
+        )
         grant.assert_called_once()
         await app.host.invoke(ADMIN, "catalog_import_status", {})
 
@@ -263,7 +271,11 @@ async def test_project_members_and_room_share_subject_ownership(application):
     foreign = await _create(app, MANAGER)
     agent = {"agent_id": foreign["agent_id"]}
     for context, action, args in (
-        (PROJECT, "project_agent_ability_grant", {**agent, "ref": REF}),
+        (
+            PROJECT,
+            "project_agent_ability_grant",
+            {**agent, "ref": REF, "expected_revision": "stale"},
+        ),
         (PROJECT, "project_agent_branch_default", agent),
         (ROOM, "room_branch_check", foreign),
     ):
@@ -281,15 +293,24 @@ async def test_project_members_and_room_share_subject_ownership(application):
     )
     assert checked.value["branch_id"] == target["branch_id"]
     for change in (True, False):
+        status = await app.host.invoke(PROJECT, "project_agent_ability_list", agent)
         granted = await app.host.invoke(
-            PROJECT, "project_agent_ability_grant", {**agent, "ref": REF}
+            PROJECT,
+            "project_agent_ability_grant",
+            {**agent, "ref": REF, "expected_revision": status.value["revision"]},
         )
         assert granted.value["changed"] is change
         assert granted.reported_effect == ("EFFECT_OCCURRED" if change else "NO_EFFECT")
     before = core.abilities.instance_member_snapshot(target["agent_id"])
     with pytest.raises(ProviderFault) as version:
         await app.host.invoke(
-            PROJECT, "project_agent_ability_grant", {**agent, "ref": {**REF, "version": "0.2.0"}}
+            PROJECT,
+            "project_agent_ability_grant",
+            {
+                **agent,
+                "ref": {**REF, "version": "0.2.0"},
+                "expected_revision": status.value["revision"],
+            },
         )
     assert version.value.code == "ABILITY_VERSION_MISMATCH"
     assert before == core.abilities.instance_member_snapshot(target["agent_id"])

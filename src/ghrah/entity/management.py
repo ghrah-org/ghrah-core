@@ -36,6 +36,7 @@ class AbilityGrantDTO(DTO):
 
     agent_id: str
     ref: dict
+    expected_revision: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +63,8 @@ class AbilityMembersUpdateDTO(DTO):
 
     agent_id: str
     members: list
+    expected_revision: str
+    preview: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +73,7 @@ class AbilityRevokeDTO(DTO):
 
     agent_id: str
     ref: dict
+    expected_revision: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,6 +209,7 @@ class ProjectAgentAbilityGrantDTO(DTO):
 
     agent_id: str
     ref: dict
+    expected_revision: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -213,6 +218,7 @@ class ProjectAgentAbilityRevokeDTO(DTO):
 
     agent_id: str
     ref: dict
+    expected_revision: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -229,6 +235,8 @@ class ProjectAgentAbilityUpdateMembersDTO(DTO):
 
     agent_id: str
     members: list
+    expected_revision: str
+    preview: bool = False
 
 
 @dataclass(frozen=True, slots=True)

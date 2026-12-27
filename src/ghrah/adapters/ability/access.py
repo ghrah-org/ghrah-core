@@ -26,18 +26,15 @@ class AbilityAccessAdapter:
 
     def explain(self, agent_id: str, ref: ToolRef) -> dict:
         """返回授权决定和有效绑定。"""
-        return {
-            **asdict(self._access.explain(agent_id, ref)),
-            "bindings": list(self._access.bindings(agent_id, ref)),
-        }
+        return self._access.inspect_member(agent_id, ref)
 
-    def grant(self, agent_id: str, ref: ToolRef) -> bool:
+    def grant(self, agent_id: str, ref: ToolRef, *, expected_revision: str | None = None) -> bool:
         """在原授权事务中授予成员。"""
-        return self._access.grant(agent_id, ref)
+        return self._access.grant(agent_id, ref, expected_revision=expected_revision)
 
-    def revoke(self, agent_id: str, ref: ToolRef) -> bool:
+    def revoke(self, agent_id: str, ref: ToolRef, *, expected_revision: str | None = None) -> bool:
         """在原授权事务中撤销成员与别名。"""
-        return self._access.revoke(agent_id, ref)
+        return self._access.revoke(agent_id, ref, expected_revision=expected_revision)
 
     def default_names(self, agent_id: str, ref: ToolRef) -> set[str]:
         """读取指定成员的默认别名。"""

@@ -98,6 +98,9 @@ def test_project_member_writes_do_not_dispatch_global_actions(tmp_path) -> None:
         arguments = {"agent_id": agent, "members": [member]}
         with patch.object(abilities, "invoke", side_effect=AssertionError("全局动作")):
             for changed in (True, False):
+                arguments["expected_revision"] = abilities.list_instance_members(
+                    agent_id=agent
+                ).value["revision"]
                 result = project.invoke(ABILITY_UPDATE_MEMBERS, arguments)
                 assert result.value["changed"] is changed
                 assert result.reported_effect == ("EFFECT_OCCURRED" if changed else "NO_EFFECT")

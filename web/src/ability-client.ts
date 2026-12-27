@@ -75,6 +75,7 @@ export interface Agent {
 }
 
 export interface Access {
+  revision: string;
   allowed: boolean;
   source: "admin" | "template" | null;
   bindings: string[];
@@ -213,6 +214,7 @@ function access(value: unknown): Access {
     throw new TypeError("能力授权状态无效");
   }
   return {
+    revision: typeof row.revision === "string" ? row.revision : "",
     allowed: row.allowed, source: row.source, bindings: row.bindings.map(text),
     grantable: row.grantable, bindable: row.bindable,
   };

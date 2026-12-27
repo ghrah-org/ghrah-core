@@ -7,7 +7,11 @@ from ghrah.entity.ability import (
     package_name,
     qualified_member,
 )
-from ghrah.legacy.ability.member_bindings import effective_tools
+from ghrah.legacy.ability.member_bindings import (
+    check_member_revision,
+    effective_tools,
+    member_revision,
+)
 from ghrah.legacy.ability.package.library import AbilityLibrary
 from ghrah.legacy.ability.records import ToolRef
 
@@ -19,6 +23,14 @@ class AbilityMembersAdapter:
         """持有 Core Ability 权威与已装配的能力库。"""
         self._abilities = abilities
         self._library = library
+
+    def revision(self, agent_id: str, snapshot: list[dict], expected: str | None = None) -> str:
+        """读取指定快照的修订，提供预期修订时同时拒绝过期草稿。"""
+        return (
+            member_revision(agent_id, snapshot)
+            if expected is None
+            else check_member_revision(agent_id, snapshot, expected)
+        )
 
     def snapshot(self, agent_id: str) -> list[dict[str, Any]]:
         """从同一快照读取成员和已保存的工具别名，不依赖实现是否在线。"""
@@ -67,11 +79,15 @@ class AbilityMembersAdapter:
         return dict(candidate) if candidate is not None else None
 
     def replace(
-        self, agent_id: str, members: list[dict[str, Any]], bound: list[dict[str, str]]
+        self,
+        agent_id: str,
+        members: list[dict[str, Any]],
+        bound: list[dict[str, str]],
+        expected_revision: str,
     ) -> bool:
         """整表替换实例成员池并更新绑定快照。"""
         return bool(
             self._abilities.replace_instance_members(
-                agent_id, members, [ToolRef(**ref) for ref in bound]
+                agent_id, members, [ToolRef(**ref) for ref in bound], expected_revision
             )
         )

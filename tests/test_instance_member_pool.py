@@ -69,12 +69,20 @@ def test_instance_member_pool_uses_catalog_names_and_runtime_refs(tmp_path):
         ]
 
         handlers = AgentManager(core, api, None).handlers()
-        handlers["project_agent_ability_revoke"](agent_id=agent_id, ref=item["ref"])
+        handlers["project_agent_ability_revoke"](
+            agent_id=agent_id,
+            ref=item["ref"],
+            expected_revision=api.list_instance_members(agent_id=agent_id).value["revision"],
+        )
         revoked = api.list_instance_members(agent_id=agent_id).value["items"][0]
         assert revoked["bind"] is False
         assert core.abilities.binding_snapshot(agent_id)["bindings"] == []
 
-        handlers["project_agent_ability_grant"](agent_id=agent_id, ref=item["ref"])
+        handlers["project_agent_ability_grant"](
+            agent_id=agent_id,
+            ref=item["ref"],
+            expected_revision=api.list_instance_members(agent_id=agent_id).value["revision"],
+        )
         granted = api.list_instance_members(agent_id=agent_id).value["items"][0]
         assert granted["bind"] is True
         assert [row["name"] for row in core.abilities.binding_snapshot(agent_id)["bindings"]] == [

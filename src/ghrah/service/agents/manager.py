@@ -258,10 +258,14 @@ class AgentManagerService:
         identifier(agent_id, "Agent 标识")
         return self._abilities.list_members(agent_id)
 
-    def agent_ability_update_members(self, *, agent_id: str, members: list) -> ActionOutcome:
+    def agent_ability_update_members(
+        self, *, agent_id: str, members: list, expected_revision: str, preview: bool = False
+    ) -> ActionOutcome:
         """整体更新实例成员池；成员绑定只写入 agent_instances.members。"""
         identifier(agent_id, "Agent 标识")
-        outcome = self._abilities.update_members(agent_id, members)
+        outcome = self._abilities.update_members(
+            agent_id, members, expected_revision, preview=preview
+        )
         return ActionOutcome(
             {**outcome.value, "changed": outcome.effect == "EFFECT_OCCURRED"},
             outcome.effect,

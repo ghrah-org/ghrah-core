@@ -16,6 +16,8 @@ import { detailStyles } from "./detail-styles.ts";
 function errorText(error: unknown): string {
   const code = error instanceof Error && "code" in error ? error.code : undefined;
   switch (code) {
+    case "REVISION_CONFLICT": return "成员授权或工具名已变化，本次未保存。请核对最新状态。";
+    case "ABILITY_VERSION_MISMATCH": return "该成员的版本已变化，请重新选择。";
     case "ABILITY_DENIED": return "请先授予该能力成员。";
     case "TOOL_UNAVAILABLE": return "当前宿主未装配该成员，或安装版本已发生变化。";
     case "TOOL_NAME_CONFLICT": return error instanceof Error ? error.message : "工具名称冲突。";
@@ -197,7 +199,15 @@ export default defineComponent({
         await api.call(action, body, signal);
         if (!signal.aborted) await refresh();
       } catch (failure) {
-        if (!signal.aborted) error.value = errorText(failure);
+        if (!signal.aborted) {
+          const message = errorText(failure);
+          if (failure instanceof Error && "code" in failure && failure.code === "REVISION_CONFLICT") {
+            const intended = action === "ability-grant" ? "授予" : "撤销";
+            const target = body.ref as Record<string, string>;
+            error.value = `${message} 原操作为${intended} ${target.package}@${target.version}/${target.member}。`;
+            await readAccess();
+          } else error.value = message;
+        }
       } finally {
         if (!signal.aborted) busy.value = false;
       }
@@ -254,9 +264,10 @@ export default defineComponent({
         selected && h("div", { class: "ability-access", key: `${body.agent_id}:${key}` }, [
           h("p", { role: "status" }, selected.allowed ? "已授权" : "未授权"),
           h("button", {
-            type: "button", disabled: busy.value || (!selected.allowed && !selected.grantable),
-            onClick: () => run(selected.allowed ? "ability-revoke" : "ability-grant", body, readAccess),
+            type: "button", disabled: busy.value || !selected.revision || (!selected.allowed && !selected.grantable),
+            onClick: () => run(selected.allowed ? "ability-revoke" : "ability-grant", { ...body, expected_revision: selected.revision }, readAccess),
           }, selected.allowed ? "撤销授权" : "授予能力"),
+          !selected.revision && h("p", { role: "alert" }, "当前 Core 未提供成员修订，请升级后再修改授权。"),
           !selected.grantable && h("p", { class: "ability-meta" }, "当前 Agent 的执行条件未满足"),
           selected.allowed && selected.bindable && h("form", { onSubmit: (event: Event) => submit(event, (data) => {
             void run("ability-bind", { ...body, name: String(data.get("name") ?? "") }, readAccess);

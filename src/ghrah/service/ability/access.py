@@ -70,19 +70,27 @@ class AbilityAccessService:
             }
         )
 
-    def grant(self, *, agent_id: str, ref: dict) -> ActionOutcome:
+    def grant(self, *, agent_id: str, ref: dict, expected_revision: str) -> ActionOutcome:
         """持久化管理员授权。"""
         identifier(agent_id, "Agent 标识")
+        identifier(expected_revision, "成员修订")
         tool = _ref(ref)
         state = self._access.state(tool)
         if state is None or not state["grantable"]:
             raise CoreError("TOOL_UNAVAILABLE", "能力成员尚未装配")
-        return _result({"allowed": True}, self._access.grant(agent_id, tool))
+        return _result(
+            {"allowed": True},
+            self._access.grant(agent_id, tool, expected_revision=expected_revision),
+        )
 
-    def revoke(self, *, agent_id: str, ref: dict) -> ActionOutcome:
+    def revoke(self, *, agent_id: str, ref: dict, expected_revision: str) -> ActionOutcome:
         """撤销授权及对应绑定。"""
         identifier(agent_id, "Agent 标识")
-        return _result({"allowed": False}, self._access.revoke(agent_id, _ref(ref)))
+        identifier(expected_revision, "成员修订")
+        return _result(
+            {"allowed": False},
+            self._access.revoke(agent_id, _ref(ref), expected_revision=expected_revision),
+        )
 
     def bind(self, *, agent_id: str, ref: dict, name: str) -> ActionOutcome:
         """为授权成员绑定模型工具名。"""

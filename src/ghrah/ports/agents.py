@@ -225,6 +225,8 @@ class AgentAbilityPort(Protocol):
         """列出实例成员池的版本、可见与绑定状态。"""
         ...
 
-    def update_members(self, agent_id: str, members: list[Any]) -> ActionOutcome:
+    def update_members(
+        self, agent_id: str, members: list[Any], expected_revision: str, preview: bool = False
+    ) -> ActionOutcome:
         """以完整成员列表保存实例版本与绑定状态。"""
         ...

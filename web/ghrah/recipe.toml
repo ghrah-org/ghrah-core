@@ -27,7 +27,7 @@ to = "web/core/ability.js"
 
 [packages.core-ability-web]
 version = "0.3.0-alpha.0"
-revision = 3
+revision = 4
 summary = "能力管理界面"
 license = "Apache-2.0"
 maintainers = ["ghrah"]

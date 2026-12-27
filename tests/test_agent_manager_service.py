@@ -167,8 +167,10 @@ class FakeAbilities:
         self.calls.append(("list_members", agent_id))
         return self.list_outcome
 
-    def update_members(self, agent_id: str, members: list) -> ActionOutcome:
-        self.calls.append(("update_members", agent_id, members))
+    def update_members(
+        self, agent_id: str, members: list, expected_revision: str, preview: bool = False
+    ) -> ActionOutcome:
+        self.calls.append(("update_members", agent_id, members, expected_revision))
         return self.update_outcome
 
 
@@ -522,7 +524,7 @@ def test_abilities_validate_agent_and_delegate_member_outcomes() -> None:
     with pytest.raises(CoreError):
         service.abilities(agent_id="bad id")
     with pytest.raises(CoreError):
-        service.agent_ability_update_members(agent_id="bad id", members=[])
+        service.agent_ability_update_members(expected_revision="ver", agent_id="bad id", members=[])
     assert abilities.calls == []
 
     listed = service.abilities(agent_id=AGENT_ID, cursor={"after": "x"})
@@ -530,13 +532,17 @@ def test_abilities_validate_agent_and_delegate_member_outcomes() -> None:
     assert abilities.calls == [("list_members", AGENT_ID)]
 
     members = [{"ref": {"package": "ghrah.fs", "version": "0.2.0", "member": "read_file"}}]
-    saved = service.agent_ability_update_members(agent_id=AGENT_ID, members=members)
+    saved = service.agent_ability_update_members(
+        expected_revision="ver", agent_id=AGENT_ID, members=members
+    )
     assert saved.value == {"changed": True}
     assert saved.effect == "EFFECT_OCCURRED"
-    assert abilities.calls[-1] == ("update_members", AGENT_ID, members)
+    assert abilities.calls[-1] == ("update_members", AGENT_ID, members, "ver")
 
     abilities.update_outcome = ActionOutcome({"items": []}, "NO_EFFECT")
-    unchanged = service.agent_ability_update_members(agent_id=AGENT_ID, members=members)
+    unchanged = service.agent_ability_update_members(
+        expected_revision="ver", agent_id=AGENT_ID, members=members
+    )
     assert unchanged.value == {"items": [], "changed": False}
     assert unchanged.effect == "NO_EFFECT"
 

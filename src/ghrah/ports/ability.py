@@ -39,6 +39,10 @@ class CatalogPort(Protocol):
 class InstanceMembersPort(Protocol):
     """实例成员池的读取、版本解析与整表替换所需的最小接口。"""
 
+    def revision(self, agent_id: str, snapshot: list[dict], expected: str | None = None) -> str:
+        """读取指定快照的修订，提供预期修订时同时拒绝过期草稿。"""
+        ...
+
     def snapshot(self, agent_id: str) -> list[dict[str, Any]]:
         """返回成员快照，每项包含限定成员名、版本、可用版本和排序后的别名列表 bindings。"""
         ...
@@ -64,7 +68,11 @@ class InstanceMembersPort(Protocol):
         ...
 
     def replace(
-        self, agent_id: str, members: list[dict[str, Any]], bound: list[dict[str, str]]
+        self,
+        agent_id: str,
+        members: list[dict[str, Any]],
+        bound: list[dict[str, str]],
+        expected_revision: str,
     ) -> bool:
         """以完整成员列表替换实例池，并返回是否发生变化。"""
         ...
@@ -145,11 +153,11 @@ class AbilityAccessPort(Protocol):
         """返回授权决定和有效绑定。"""
         ...
 
-    def grant(self, agent_id: str, ref: ToolRef) -> bool:
+    def grant(self, agent_id: str, ref: ToolRef, *, expected_revision: str | None = None) -> bool:
         """在原授权事务中授予成员。"""
         ...
 
-    def revoke(self, agent_id: str, ref: ToolRef) -> bool:
+    def revoke(self, agent_id: str, ref: ToolRef, *, expected_revision: str | None = None) -> bool:
         """在原授权事务中撤销成员与别名。"""
         ...
 

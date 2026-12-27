@@ -1,11 +1,12 @@
 """从实例成员池派生可用的工具别名，不保留第二份绑定事实。"""
 
 import hashlib
+import json
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 
 from ghrah.legacy.ability.binding_policy import validate_alias
-from ghrah.legacy.ability.records import ToolRef, runtime_member_name
+from ghrah.legacy.ability.records import ToolRef, qualified_member_name, runtime_member_name
 from ghrah.legacy.ability.system_entries import SYSTEM_ENTRIES
 from ghrah.legacy.errors import CoreError
 
@@ -39,6 +40,33 @@ def bound_member_ref(entry: Mapping) -> ToolRef:
         raise CoreError(
             "BOUND_MEMBER_MISSING", f"绑定的能力成员缺失：{member_label(entry)}（成员标识无效）"
         ) from exc
+
+
+def member_revision(agent_id: str, members: Iterable[Mapping]) -> str:
+    """按实例和持久成员事实生成修订，排除目录版本列表等运行时投影。"""
+    rows = [
+        (
+            member_package(row),
+            qualified_member_name(member_package(row), row["member"]),
+            row.get("version") or "",
+            row.get("type"),
+            row.get("ability_type"),
+            row.get("data") or {},
+            row.get("axes") or {},
+        )
+        for row in members
+    ]
+    encoded = json.dumps([agent_id, rows], sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode()).hexdigest()
+
+
+def check_member_revision(agent_id: str, members: Iterable[Mapping], expected: str) -> str:
+    """防止旧页面覆盖授权、管理员决定或工具别名。"""
+    if not isinstance(expected, str) or not expected:
+        raise CoreError("INVALID_ARGUMENT", "请读取成员列表并提交成员修订")
+    if expected != member_revision(agent_id, members):
+        raise CoreError("REVISION_CONFLICT", "实例成员已变化，请重新核对授权和工具名")
+    return expected
 
 
 def is_member_bound(entry: Mapping) -> bool:

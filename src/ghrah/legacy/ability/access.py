@@ -12,10 +12,11 @@ from ghrah.legacy.ability.binding_policy import (
     validate_alias,
 )
 from ghrah.legacy.ability.catalog import AbilityCatalog, require_member
-from ghrah.legacy.ability.member_access import MemberAccessMixin
+from ghrah.legacy.ability.member_access import MemberAccessMixin, same_member_name
 from ghrah.legacy.ability.member_access import same_member as _same_member
 from ghrah.legacy.ability.member_bindings import (
     bound_member_ref,
+    check_member_revision,
     effective_tools,
     is_member_bound,
     materialize_tools,
@@ -23,7 +24,6 @@ from ghrah.legacy.ability.member_bindings import (
 )
 from ghrah.legacy.ability.records import (
     BoundTool,
-    GrantDecision,
     JsonValue,
     ToolHandler,
     ToolOutcome,
@@ -121,35 +121,23 @@ class AbilityAccess(MemberAccessMixin):
             return None
         return self._package_handlers.get(ref) or self._handlers.get(ref)
 
-    def explain(self, agent_id: str, ref: ToolRef) -> GrantDecision:
-        """说明一个精确成员对 Agent 的有效权限，绑定即授权。"""
-        require_agent(self._db, agent_id)
-        entries = [entry for entry in self._raw_members(agent_id) if _same_member(entry, ref)]
-        if not entries:
-            require_member(self._db, ref)
-            return GrantDecision(False, None)
-        axes = [entry.get("axes") or {} for entry in entries]
-        if any(axis.get("bind") is True for axis in axes):
-            source = (
-                "admin" if any(axis.get("grant_source") == "admin" for axis in axes) else "template"
-            )
-            return GrantDecision(True, source)
-        if any(
-            axis.get("grant_source") == "admin" and axis.get("admin_denied") is True
-            for axis in axes
-        ):
-            return GrantDecision(False, "admin")
-        return GrantDecision(False, None)
-
-    def _admin_decision(self, agent_id: str, ref: ToolRef, allowed: bool) -> bool:
+    def _admin_decision(
+        self, agent_id: str, ref: ToolRef, allowed: bool, expected_revision: str | None
+    ) -> bool:
         with transaction(self._db) as db:
             require_agent(db, agent_id)
             require_live_agent(db, agent_id)
             require_member(db, ref)
             members = read_instance_members(db, agent_id) or []
+            if expected_revision is not None:
+                check_member_revision(agent_id, members, expected_revision)
             entry = next((item for item in members if _same_member(item, ref)), None)
             if entry is None:
                 if not allowed:
+                    if any(same_member_name(item, ref) for item in members):
+                        raise CoreError(
+                            "ABILITY_VERSION_MISMATCH", "请求版本与实例当前成员不符，请刷新后核对"
+                        )
                     return False
                 entry = self._new_entry(ref, src="admin")
                 members.append(entry)
@@ -167,13 +155,13 @@ class AbilityAccess(MemberAccessMixin):
                 write_instance_members(db, agent_id, members)
             return changed
 
-    def grant(self, agent_id: str, ref: ToolRef) -> bool:
+    def grant(self, agent_id: str, ref: ToolRef, *, expected_revision: str | None = None) -> bool:
         """把成员加入绑定并登记为管理员授权。"""
-        return self._admin_decision(agent_id, ref, True)
+        return self._admin_decision(agent_id, ref, True, expected_revision)
 
-    def revoke(self, agent_id: str, ref: ToolRef) -> bool:
+    def revoke(self, agent_id: str, ref: ToolRef, *, expected_revision: str | None = None) -> bool:
         """撤销绑定并移除该成员的工具别名。"""
-        return self._admin_decision(agent_id, ref, False)
+        return self._admin_decision(agent_id, ref, False, expected_revision)
 
     def bindings(self, agent_id: str, ref: ToolRef) -> tuple[str, ...]:
         """列出该成员当前有效的工具名。"""
@@ -335,15 +323,24 @@ class AbilityAccess(MemberAccessMixin):
         return self._raw_members(agent_id)
 
     def replace_instance_members(
-        self, agent_id: str, members: list[dict], bound_refs: Iterable[ToolRef]
+        self,
+        agent_id: str,
+        members: list[dict],
+        bound_refs: Iterable[ToolRef],
+        expected_revision: str,
     ) -> bool:
         """整体替换成员池及绑定状态；别名与工具只由该池派生。"""
         with transaction(self._db) as db:
             require_agent(db, agent_id)
             require_live_agent(db, agent_id)
-            for ref in bound_refs:
-                require_member(db, ref)
             before = read_instance_members(db, agent_id) or []
+            check_member_revision(agent_id, before, expected_revision)
+            previously_bound = {
+                bound_member_ref(i) for i in before if is_member_bound(i) and i.get("version")
+            }
+            for ref in bound_refs:
+                if ref not in previously_bound:
+                    require_member(db, ref)
             if before == members:
                 return False
             write_instance_members(db, agent_id, members)

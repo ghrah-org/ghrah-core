@@ -124,9 +124,13 @@ class AbilityApi:
         """兼容旧调用方：列出实例成员池的可见、绑定与可用状态。"""
         return self._outcome_result(self._members.list_members(agent_id))
 
-    def update_members(self, *, agent_id: str, members: list) -> ProviderResult:
+    def update_members(
+        self, *, agent_id: str, members: list, expected_revision: str, preview: bool = False
+    ) -> ProviderResult:
         """兼容旧 Provider：以完整成员列表保存实例版本与绑定状态。"""
-        return self._outcome_result(self._members.update_members(agent_id, members))
+        return self._outcome_result(
+            self._members.update_members(agent_id, members, expected_revision, preview=preview)
+        )
 
     def configure_host(
         self, *, principal: str, contract: str, enabled: bool, effects_for: dict | None
@@ -146,19 +150,27 @@ class AbilityApi:
         """读取该 Agent 对指定成员的权限与工具名。"""
         return self._outcome_result(self.access.inspect(agent_id=agent_id, ref=ref))
 
-    def set_member_bound(self, *, agent_id: str, ref: dict, bind: bool) -> ProviderResult:
+    def set_member_bound(
+        self, *, agent_id: str, ref: dict, bind: bool, expected_revision: str | None = None
+    ) -> ProviderResult:
         """按实例成员池语义切换单个成员的绑定即授权状态。"""
         return self._outcome_result(
-            self._members.set_member_bound(agent_id=agent_id, ref=ref, bind=bind)
+            self._members.set_member_bound(
+                agent_id=agent_id, ref=ref, bind=bind, expected_revision=expected_revision
+            )
         )
 
-    def grant(self, *, agent_id: str, ref: dict) -> ProviderResult:
+    def grant(self, *, agent_id: str, ref: dict, expected_revision: str) -> ProviderResult:
         """持久化管理员授权。"""
-        return self._outcome_result(self.access.grant(agent_id=agent_id, ref=ref))
+        return self._outcome_result(
+            self.access.grant(agent_id=agent_id, ref=ref, expected_revision=expected_revision)
+        )
 
-    def revoke(self, *, agent_id: str, ref: dict) -> ProviderResult:
+    def revoke(self, *, agent_id: str, ref: dict, expected_revision: str) -> ProviderResult:
         """撤销授权及对应绑定。"""
-        return self._outcome_result(self.access.revoke(agent_id=agent_id, ref=ref))
+        return self._outcome_result(
+            self.access.revoke(agent_id=agent_id, ref=ref, expected_revision=expected_revision)
+        )
 
     def bind(self, *, agent_id: str, ref: dict, name: str) -> ProviderResult:
         """为授权成员绑定模型工具名。"""

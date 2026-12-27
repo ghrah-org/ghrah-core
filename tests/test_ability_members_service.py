@@ -10,6 +10,7 @@ from ghrah.entity.ability import (
     local_member,
     qualified_member,
 )
+from ghrah.legacy.ability.member_bindings import check_member_revision, member_revision
 from ghrah.legacy.ability.records import ToolRef
 from ghrah.legacy.errors import CoreError
 from ghrah.service.ability import InstanceMembersService
@@ -33,6 +34,14 @@ class _Port:
         self.calls: list[tuple] = []
         self.replaced: tuple | None = None
         self.replace_result = True
+
+    def revision(self, agent_id: str, snapshot: list[dict], expected: str | None = None) -> str:
+        """读取指定快照的修订，提供预期修订时同时拒绝过期草稿。"""
+        return (
+            member_revision(agent_id, snapshot)
+            if expected is None
+            else check_member_revision(agent_id, snapshot, expected)
+        )
 
     def snapshot(self, agent_id: str) -> list[dict]:
         """记录快照读取。"""
@@ -65,7 +74,9 @@ class _Port:
         self.calls.append(("candidate", _key(ref)))
         return self.candidates.get(_key(ref))
 
-    def replace(self, agent_id: str, members: list[dict], bound: list[dict]) -> bool:
+    def replace(
+        self, agent_id: str, members: list[dict], bound: list[dict], expected_revision: str
+    ) -> bool:
         """记录整表替换参数。"""
         self.replaced = (agent_id, members, bound)
         return self.replace_result
@@ -165,28 +176,35 @@ def test_members_list_projects_versions_state_and_missing_version() -> None:
     assert error.value.code == "INVALID_ARGUMENT"
 
 
+def _save(service: InstanceMembersService, agent: str, members: list) -> ActionOutcome:
+    revision = member_revision(agent, service.snapshot(agent))
+    return service.update_members(agent, members, revision)
+
+
 def test_members_update_rejects_bad_shape_duplicates_and_missing_versions() -> None:
     """整表更新在服务入口拒绝坏项、重复成员和不可用版本。"""
     service = InstanceMembersService(_Port())
     good_ref = {"package": "ghrah.fs", "version": "0.2.0", "member": "read_file"}
     with pytest.raises(CoreError) as agent:
-        service.update_members("bad id!", [])
+        _save(service, "bad id!", [])
     assert agent.value.code == "INVALID_ARGUMENT"
     with pytest.raises(CoreError) as listing:
-        service.update_members("a" * 32, "bad")
+        _save(service, "a" * 32, "bad")
     assert listing.value.code == "INVALID_ARGUMENT"
     with pytest.raises(CoreError) as shape:
-        service.update_members("a" * 32, [{"ref": good_ref, "visible": 1, "bind": True}])
+        _save(service, "a" * 32, [{"ref": good_ref, "visible": 1, "bind": True}])
     assert shape.value.code == "INVALID_ARGUMENT"
     with pytest.raises(CoreError) as hidden:
-        service.update_members("a" * 32, [{"ref": good_ref, "visible": False, "bind": True}])
+        _save(service, "a" * 32, [{"ref": good_ref, "visible": False, "bind": True}])
     assert hidden.value.code == "INVALID_ARGUMENT"
 
     port = _Port()
     port.candidates[_key(good_ref)] = None
     with pytest.raises(CoreError) as unavailable:
-        InstanceMembersService(port).update_members(
-            "a" * 32, [{"ref": good_ref, "visible": True, "bind": True}]
+        _save(
+            InstanceMembersService(port),
+            "a" * 32,
+            [{"ref": good_ref, "visible": True, "bind": True}],
         )
     assert unavailable.value.code == "ABILITY_UNAVAILABLE"
     assert port.replaced is None
@@ -210,7 +228,7 @@ def test_members_update_rejects_bad_shape_duplicates_and_missing_versions() -> N
         },
     ]
     with pytest.raises(CoreError) as repeated:
-        InstanceMembersService(port).update_members("a" * 32, duplicate)
+        _save(InstanceMembersService(port), "a" * 32, duplicate)
     assert repeated.value.code == "INVALID_ARGUMENT"
     assert port.replaced is None
 
@@ -270,7 +288,8 @@ def test_members_update_builds_entries_preserves_alias_and_converts_mcp() -> Non
         "data": {"description": "说明"},
     }
 
-    outcome = InstanceMembersService(port).update_members(
+    outcome = _save(
+        InstanceMembersService(port),
         "a" * 32,
         [
             {"ref": mcp_ref, "visible": True, "bind": True},
@@ -347,8 +366,9 @@ def test_members_adapter_translates_snapshot_and_toolrefs() -> None:
             assert ref == root
             return None
 
-        def replace_instance_members(self, agent_id, members, bound):
+        def replace_instance_members(self, agent_id, members, bound, expected_revision):
             """记录替换参数。"""
+            assert expected_revision == "test"
             assert bound == [replacement]
             return True
 
@@ -387,5 +407,5 @@ def test_members_adapter_translates_snapshot_and_toolrefs() -> None:
     assert adapter.problem(ref) is None
     assert rows[0]["bindings"] == ["read_file", "z"]
     assert adapter.template_candidate(ref) == {"bindable": True}
-    assert adapter.replace("a" * 32, [{"member": "read_file"}], [dict(ref)]) is True
+    assert adapter.replace("a" * 32, [{"member": "read_file"}], [dict(ref)], "test") is True
     assert local_member("ghrah.fs", "ghrah.fs.read_file") == "read_file"

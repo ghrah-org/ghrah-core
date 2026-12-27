@@ -2,25 +2,31 @@
 
 from collections.abc import Iterable, Mapping
 
+from ghrah.legacy.ability.catalog import require_member
 from ghrah.legacy.ability.member_bindings import (
     bound_member_ref,
+    effective_tools,
     is_member_bound,
     member_label,
     member_package,
+    member_revision,
 )
-from ghrah.legacy.ability.records import ToolRef, qualified_member_name
+from ghrah.legacy.ability.records import GrantDecision, ToolRef, qualified_member_name
 from ghrah.legacy.agents.service.directory import require_agent
 from ghrah.legacy.agents.service.instance_store import read_instance_members
 from ghrah.legacy.errors import CoreError
 
 
+def same_member_name(entry: Mapping, ref: ToolRef) -> bool:
+    """仅用于辨别同名成员的版本冲突。"""
+    return member_package(entry) == ref.package and entry.get("member") == qualified_member_name(
+        ref.package, ref.member
+    )
+
+
 def same_member(entry: Mapping, ref: ToolRef) -> bool:
     """判断实例成员条目是否为同一精确版本成员。"""
-    return (
-        member_package(entry) == ref.package
-        and entry.get("version") == ref.version
-        and entry.get("member") == qualified_member_name(ref.package, ref.member)
-    )
+    return entry.get("version") == ref.version and same_member_name(entry, ref)
 
 
 class MemberAccessMixin:
@@ -31,6 +37,43 @@ class MemberAccessMixin:
 
     def _bound_entries(self, agent_id: str) -> list[dict]:
         return [entry for entry in self._raw_members(agent_id) if is_member_bound(entry)]
+
+    def explain(self, agent_id: str, ref: ToolRef) -> GrantDecision:
+        """说明一个精确成员对 Agent 的有效权限，绑定即授权。"""
+        require_agent(self._db, agent_id)
+        return self._decision(self._raw_members(agent_id), ref)
+
+    def inspect_member(self, agent_id: str, ref: ToolRef) -> dict:
+        """同一份实例快照投影管理员权限、工具名和修订。"""
+        members = self.instance_member_snapshot(agent_id)
+        decision = self._decision(members, ref)
+        names = sorted(
+            name for row in members if same_member(row, ref) for name in effective_tools(row)
+        )
+        return {
+            "allowed": decision.allowed,
+            "source": decision.source,
+            "bindings": names,
+            "revision": member_revision(agent_id, members),
+        }
+
+    def _decision(self, members: list[dict], ref: ToolRef) -> GrantDecision:
+        entries = [entry for entry in members if same_member(entry, ref)]
+        if not entries:
+            require_member(self._db, ref)
+            return GrantDecision(False, None)
+        axes = [entry.get("axes") or {} for entry in entries]
+        if any(axis.get("bind") is True for axis in axes):
+            source = (
+                "admin" if any(axis.get("grant_source") == "admin" for axis in axes) else "template"
+            )
+            return GrantDecision(True, source)
+        if any(
+            axis.get("grant_source") == "admin" and axis.get("admin_denied") is True
+            for axis in axes
+        ):
+            return GrantDecision(False, "admin")
+        return GrantDecision(False, None)
 
     def _new_entry(self, ref: ToolRef, *, src: str) -> dict:
         namespace, separator, name = ref.package.rpartition(".")
