@@ -26,6 +26,8 @@ Core 负责 Agent 执行、消息、能力目录和持久化。Python 导入路�
 
 活动轮次可按需读取当前模型尝试的正文预览。预览随尝试结束而失效，不写入正式消息。旧工作进程仍可返回完整回复。
 
+修订 30 的 Room 轮次详情可带 `model_steps`。按已采用的回执顺序，每批工具前的正文从首个调用的 `visible_text` 回读，`before_call` 指向该调用，无工具时为空。`thinking_summary` 仅收存公开摘要，最多 4096 字符，空串表示只有思考信号，null 表示无信号。摘要不加入模型上下文。旧回执继续按原格式读取，不改库表。
+
 ## 离线构建与安装验证
 
 从独立仓的干净检出根目录执行。构建主机为 Linux x86_64，使用 CPython 3.15.2、uv、mei 和 Bubblewrap。将 `python3.15` 与 `mei` 加入 PATH。需要 Web 时另备 Node 26 和 pnpm 12。设置 `KERNEL_WHEEL` 为 Kernel 系统包修订 5 交付的 0.1.0a0 wheel 路径。构建脚本按摘要核验同名 wheel，运行依赖仍允许修订 4。`WHEELS` 为本地依赖目录。准备与 `uv-build-constraints.txt`、`tools/runtime-linux-x86_64.txt` 和 `tools/test-linux-x86_64.txt` 一致的本地 wheel 与离线缓存。Web 构建使用 `web/pnpm-lock.yaml` 锁定的离线依赖。Linux 运行锁使用 PyYAML 6.0.5。将 `OBSERVER_CLIENT` 指向已验收的 `ghrah_observer_client-0.1.0-py3-none-any.whl`，将 `OUTPUT` 设为尚不存在的输出目录。
@@ -74,7 +76,7 @@ Web 使用 Observer 正式交付的[宿主类型 0.2.0](web/src/vendor/ghrah-obs
 
 ## 程序升级与数据
 
-系统包 `ghrah-core` 0.3.0-alpha.0 修订 29 要求同一系列的 Kernel 0.1.0-alpha.0 修订至少为 4。可选包 `core-ability-web` 0.3.0-alpha.0 修订 4 提供 `ability.js`。管理界面和项目应用须同步支持成员修订，旧客户端缺少修订参数时写入会被拒绝。能力服务定义为 [core-abilities.toml](core-abilities.toml)。
+系统包 `ghrah-core` 0.3.0-alpha.0 修订 30 要求同一系列的 Kernel 0.1.0-alpha.0 修订至少为 4。可选包 `core-ability-web` 0.3.0-alpha.0 修订 4 提供 `ability.js`。管理界面和项目应用须同步支持成员修订，旧客户端缺少修订参数时写入会被拒绝。能力服务定义为 [core-abilities.toml](core-abilities.toml)。
 
 本次交付保持 `core.sqlite3` 数据版本 46。程序归档不带实例数据库、外部能力安装根或用户配置。升级沿用原有 `data_dir` 和 `ability_install_root`。切回旧组合前须确认其仍能读取当前数据，保留所有业务记录与授权。
 

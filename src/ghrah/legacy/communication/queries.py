@@ -362,3 +362,35 @@ def room_tool_statuses(
             status["target_ref"] = {"package": package, "version": version, "member": member}
         calls.setdefault(row["turn_id"], []).append(status)
     return calls
+
+
+def room_model_steps(
+    db: sqlite3.Connection, room: RoomAddress, turn_ids: tuple[str, ...]
+) -> dict[str, list[dict]]:
+    """一个已采用回执对应一步，仅提取公开摘要和本批首个工具前的可见正文。"""
+    steps: dict[str, list[dict]] = {}
+    if not turn_ids:
+        return steps
+    rows = db.execute(
+        """SELECT i.turn_id, c.call_id, c.visible_text,
+                  json_extract(r.payload, '$.thinking_summary') AS summary
+           FROM json_each(?) page
+           JOIN turns t ON t.turn_id=page.value
+           JOIN deliveries d ON d.delivery_id=t.delivery_id
+           JOIN room_message_links link ON link.message_id=d.message_id
+           JOIN model_iterations i ON i.turn_id=t.turn_id
+           JOIN model_receipts r ON r.request_id=i.request_id AND r.adopted=1
+           LEFT JOIN managed_tool_calls c ON c.turn_id=i.turn_id
+               AND c.model_step=i.iteration+1 AND c.position=0
+           WHERE link.project_id=? AND link.room_id=?
+           ORDER BY i.turn_id,i.iteration""",
+        (json.dumps(turn_ids), room.project_id, room.room_id),
+    )
+    for row in rows:
+        text = row["visible_text"] or ""
+        summary = row["summary"]
+        if text.strip() or isinstance(summary, str):
+            steps.setdefault(row["turn_id"], []).append(
+                {"before_call": row["call_id"], "text": text, "thinking_summary": summary}
+            )
+    return steps

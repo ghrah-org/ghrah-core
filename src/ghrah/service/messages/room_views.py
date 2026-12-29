@@ -40,11 +40,13 @@ def turn_summary(turn: DeliveryView) -> dict:
     }
 
 
-def turn_detail_wire(turn, tools, inputs) -> dict:
+def turn_detail_wire(turn, tools, inputs, steps) -> dict:
     """在同一个详情版本下包含原始消息和可观察状态。"""
     item = turn_wire(turn)
     if turn.delivery.position != 0:
         return item
+    if history := steps.get(turn.turn_id):
+        item["model_steps"] = history
     if statuses := tools.get(turn.turn_id):
         item["tool_calls"] = statuses
     if turn.turn_id in inputs:
@@ -57,13 +59,18 @@ def turn_page(
     *,
     tools: dict[str, list[RoomToolStatus]] | None = None,
     inputs: dict[str, dict] | None = None,
+    steps: dict[str, list[dict]] | None = None,
     summary: bool = False,
 ) -> dict:
     """返回按时间正序的一页轮次，并限制返回体积。"""
     page = []
     remaining = PAGE_BYTES
     for row in rows:
-        item = turn_summary(row) if summary else turn_detail_wire(row, tools or {}, inputs or {})
+        item = (
+            turn_summary(row)
+            if summary
+            else turn_detail_wire(row, tools or {}, inputs or {}, steps or {})
+        )
         size = len(encode_room_payload(item))
         if size > PAGE_BYTES:
             item = turn_summary(row)

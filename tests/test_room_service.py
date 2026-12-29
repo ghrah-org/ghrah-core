@@ -131,6 +131,10 @@ class FakeRoomRuntime:
         self.calls.append(("turn", agent_id, turn_id))
         return self.turn_record
 
+    def model_steps(self, room, turn_ids):
+        self.calls.append(("model_steps", room, turn_ids))
+        return {}
+
     def tool_statuses(self, room, turn_ids):
         self.calls.append(("tool_statuses", room, turn_ids))
         return self.tools
@@ -255,7 +259,9 @@ def test_read_includes_archived_rows_when_cursor_is_older() -> None:
     assert outcome.value["next_before"] is None
     assert outcome.value["archive_through"] == "5"
     assert ("turns", RoomAddress(PROJECT_ID, ROOM_ID), 3, 0, 21) in runtime.calls
-    assert not any(call[0] in ("tool_statuses", "pending_inputs") for call in runtime.calls)
+    assert not any(
+        call[0] in ("tool_statuses", "model_steps", "pending_inputs") for call in runtime.calls
+    )
     assert all(turn["detail_pending"] is True for turn in outcome.value["turns"])
 
 
@@ -339,7 +345,7 @@ def test_read_detail_chunks_payload_and_checks_version() -> None:
     """详情按字节预算分段返回；版本摘要允许客户端发现内容变化。"""
     runtime = FakeRoomRuntime()
     runtime.turn_record = make_turn(text="x" * 30_000)
-    payload = encode_room_payload(turn_detail_wire(runtime.turn_record, {}, {}))
+    payload = encode_room_payload(turn_detail_wire(runtime.turn_record, {}, {}, {}))
     version = sha256(payload).hexdigest()
     service = RoomService(runtime)
 
@@ -378,7 +384,7 @@ def test_read_detail_rejects_stale_wrong_room_and_out_of_range() -> None:
     """详情读取区分版本失效、Room 归属错误与越界偏移。"""
     runtime = FakeRoomRuntime()
     service = RoomService(runtime)
-    payload = encode_room_payload(turn_detail_wire(runtime.turn_record, {}, {}))
+    payload = encode_room_payload(turn_detail_wire(runtime.turn_record, {}, {}, {}))
     version = sha256(payload).hexdigest()
     base = {"agent_id": AGENT_ID, "turn_id": TURN_ID, "offset": 0}
 
@@ -402,7 +408,9 @@ def test_read_detail_rejects_stale_wrong_room_and_out_of_range() -> None:
             room_id=ROOM_ID,
             detail={
                 **base,
-                "offset": len(encode_room_payload(turn_detail_wire(runtime.turn_record, {}, {}))),
+                "offset": len(
+                    encode_room_payload(turn_detail_wire(runtime.turn_record, {}, {}, {}))
+                ),
                 "version": version,
             },
         )

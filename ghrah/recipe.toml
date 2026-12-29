@@ -32,7 +32,7 @@ to = "services/core-abilities.toml"
 
 [packages.ghrah-core]
 version = "0.3.0-alpha.0"
-revision = 29
+revision = 30
 summary = "Core 执行环境和能力服务"
 license = "Apache-2.0"
 maintainers = ["ghrah"]

@@ -29,6 +29,7 @@ from ghrah.legacy.communication.queries import (
     read_external_message,
     read_turn,
     recent_turns,
+    room_model_steps,
     room_tool_statuses,
     turn_context,
     turn_record,
@@ -169,6 +170,12 @@ class MessageService:
     def archive_room_history(self, room: RoomAddress) -> bool:
         """在 Core 写入 Room 的手动归档位置。"""
         return archive_history(self._db, room)
+
+    def room_model_steps(
+        self, room: RoomAddress, turn_ids: tuple[str, ...]
+    ) -> dict[str, list[dict]]:
+        """回读原 Room 内已采用的模型步骤。"""
+        return room_model_steps(self._db, room, turn_ids)
 
     def room_tool_statuses(
         self, room: RoomAddress, turn_ids: tuple[str, ...]

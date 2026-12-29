@@ -47,6 +47,8 @@ class MeteredReply:
     usage: TokenUsage | None
     tool_calls: tuple[ToolCall, ...] = ()
     diagnostic: str | None = None
+    # None 表示无思考信号，空串表示仅有信号。只允许模型公开的摘要。
+    thinking_summary: str | None = None
 
 
 def token_count(value: object) -> int | None:

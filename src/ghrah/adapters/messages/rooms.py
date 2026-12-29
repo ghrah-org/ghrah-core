@@ -59,6 +59,10 @@ class RoomRuntimeAdapter:
     def turn(self, agent_id: str, turn_id: str) -> Any:
         return self._messages.turn(agent_id, turn_id)
 
+    def model_steps(self, room: Any, turn_ids: tuple[str, ...]) -> dict[str, list[dict]]:
+        """读取指定 Room 轮次的公开模型步骤。"""
+        return self._messages.room_model_steps(room, turn_ids)
+
     def tool_statuses(self, room: Any, turn_ids: tuple[str, ...]) -> dict[str, list[Any]]:
         return self._messages.room_tool_statuses(room, turn_ids)
 

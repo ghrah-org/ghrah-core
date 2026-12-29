@@ -138,8 +138,8 @@ class RoomService:
             after=after,
             limit=PAGE_SIZE + 1,
         )
-        tools, inputs = ({}, {}) if summary else self._details(room, rows)
-        page = turn_page(rows, tools=tools, inputs=inputs, summary=summary)
+        tools, inputs, steps = ({}, {}, {}) if summary else self._details(room, rows)
+        page = turn_page(rows, tools=tools, inputs=inputs, steps=steps, summary=summary)
         return ActionOutcome(
             {
                 **page,
@@ -171,8 +171,8 @@ class RoomService:
             turn = self._runtime.turn(agent_id, detail["turn_id"])
         if turn.message.room != room:
             raise CoreError("NOT_FOUND", "Room 内没有该轮次")
-        tools, inputs = self._details(room, (turn,))
-        payload = encode_room_payload(turn_detail_wire(turn, tools, inputs))
+        tools, inputs, steps = self._details(room, (turn,))
+        payload = encode_room_payload(turn_detail_wire(turn, tools, inputs, steps))
         actual = sha256(payload).hexdigest()
         if version is not None and version != actual:
             raise CoreError("STALE_REFERENCE", "轮次详情已更新，请重新读取")
@@ -189,7 +189,9 @@ class RoomService:
             "NO_EFFECT",
         )
 
-    def _details(self, room: RoomAddress, rows: tuple[DeliveryView, ...]) -> tuple[dict, dict]:
+    def _details(
+        self, room: RoomAddress, rows: tuple[DeliveryView, ...]
+    ) -> tuple[dict, dict, dict]:
         """读取一批轮次的工具状态与待处理人工输入投影。"""
         turn_ids = tuple(row.turn_id for row in rows if row.delivery.position == 0)
         tools = self._runtime.tool_statuses(room, turn_ids)
@@ -230,7 +232,7 @@ class RoomService:
                     for turn_id, request in approvals.items()
                 }
             )
-        return tools, inputs
+        return tools, inputs, self._runtime.model_steps(room, turn_ids)
 
     def archive(self, *, project_id: str, room_id: str) -> ActionOutcome:
         """手动归档已完成的旧轮次。"""

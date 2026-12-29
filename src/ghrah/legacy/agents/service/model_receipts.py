@@ -22,6 +22,9 @@ def _encode(answer: Answer, call_id: str) -> str:
         raise CoreError("INVALID_MODEL_OUTPUT", "模型回执格式无效")
     try:
         data = answer if isinstance(answer, str) else asdict(answer)
+        # 空缺字段沿用旧编码，升级前收存的回执仍能按原字节采用。
+        if isinstance(answer, MeteredReply) and answer.thinking_summary is None:
+            del data["thinking_summary"]
         return json.dumps(data, sort_keys=True, allow_nan=False)
     except (ValueError, TypeError) as exc:
         raise CoreError("INVALID_MODEL_OUTPUT", "无法保存模型回执") from exc

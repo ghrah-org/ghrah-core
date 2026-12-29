@@ -271,6 +271,7 @@ class ProjectTextModel:
             error, text = "INVALID_MODEL_OUTPUT", None
         endpoint, model_name = result.get("endpoint"), result.get("model")
         diagnostic = result.get("diagnostic")
+        summary = result.get("thinking_summary")
         return MeteredReply(
             call_id,
             endpoint if isinstance(endpoint, str) and len(endpoint) <= 256 else None,
@@ -284,6 +285,9 @@ class ProjectTextModel:
             TokenUsage.from_wire(result.get("usage")),
             calls,
             diagnostic if isinstance(diagnostic, str) and len(diagnostic) <= 1024 else None,
+            summary
+            if error is None and isinstance(summary, str) and len(summary) <= 4096
+            else None,
         )
 
     async def _exchange(

@@ -49,6 +49,10 @@ class RoomRuntime(Protocol):
         """读取指定 Agent 下的单个轮次。"""
         ...
 
+    def model_steps(self, room: Any, turn_ids: tuple[str, ...]) -> dict[str, list[dict]]:
+        """读取指定 Room 轮次的公开模型步骤。"""
+        ...
+
     def tool_statuses(self, room: Any, turn_ids: tuple[str, ...]) -> dict[str, list[Any]]:
         """读取指定轮次集合的工具进度。"""
         ...

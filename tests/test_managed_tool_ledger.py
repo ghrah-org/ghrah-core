@@ -62,9 +62,10 @@ async def test_managed_batch_is_exclusive_on_resume_and_does_not_reissue_started
                     None,
                     None,
                     (
-                        ToolCall("first", "read", {"request": "first"}),
+                        ToolCall("first", "read", {"request": "first"}, "先读取两份材料"),
                         ToolCall("second", "read", {"request": "second"}),
                     ),
+                    thinking_summary="核对材料",
                 )
             expected = (
                 [{"error": "ABILITY_DENIED"}] * 2
@@ -175,6 +176,12 @@ async def test_managed_batch_is_exclusive_on_resume_and_does_not_reissue_started
         assert resumed.turn.delivery.exclusive
         settled = await core.run_claim(resumed, Model(), TurnSignal())
         assert settled.reply.text == "完成"
+        assert core.messages.room_model_steps(room, (turn_id,)) == {
+            turn_id: [
+                {"before_call": "first", "text": "先读取两份材料", "thinking_summary": "核对材料"}
+            ]
+        }
+        assert not core.messages.room_model_steps(RoomAddress("project", "other"), (turn_id,))
         assert states() == (
             [(key, "failed", "ABILITY_DENIED") for key in ("first", "second")]
             if pause == "soft"
