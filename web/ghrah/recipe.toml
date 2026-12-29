@@ -31,8 +31,8 @@ to = "web/core/icons/"
 
 [packages.core-ability-web]
 version = "0.3.0-alpha.0"
-revision = 5
+revision = 6
 summary = "能力管理界面"
 license = "Apache-2.0"
 maintainers = ["ghrah"]
-files = [{ path = "web/core/", export = "core", format = "web-assets", members = ["ability.js", "icons/ability.svg", "icons/manifest.json"] }]
+files = [{ path = "web/core/", export = "core", format = "web-assets", members = ["ability.js", "icons/Fluent-MIT.txt", "icons/ability.svg", "icons/manifest.json"] }]
