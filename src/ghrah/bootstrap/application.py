@@ -66,6 +66,7 @@ from ghrah.project_runtime.manager_contract import (
 from ghrah.project_runtime.manager_contract import PROJECT_AGENT_ACTIONS as AGENT_ACTIONS
 from ghrah.project_runtime.model_contract import INPUT_ACTION
 from ghrah.project_runtime.project_execution import ProjectExecution
+from ghrah.project_runtime.room_previews import RoomPreviews
 from ghrah.project_runtime.workspace_publication import workspace_definitions
 from ghrah.service.agents import AgentChainQueryService, AgentManagerService
 from ghrah.service.agents.management import ManagedAgentService
@@ -168,7 +169,8 @@ class CoreApplication:
     def _build_management(self) -> None:
         core, config, worker = self._core, self._config, self._worker
         self.message_service = MessageService(core)
-        self.room_messages = RoomService(RoomRuntimeAdapter(core))
+        previews = RoomPreviews(core)
+        self.room_messages = RoomService(RoomRuntimeAdapter(core), previews.read)
         self.assets = room_model_assets.RoomModelAssets(core, worker.caller)
         self.model_inputs = ProjectModelInputs(core)
         limits = SlotLimits(
@@ -193,7 +195,9 @@ class CoreApplication:
         self.project_abilities = ProjectAbilityService(
             self.abilities.members, self.abilities.access
         )
-        self.execution = ProjectExecution(core, worker.caller, self.assets, self.model_inputs)
+        self.execution = ProjectExecution(
+            core, worker.caller, self.assets, self.model_inputs, previews
+        )
         self.admissions = AgentAdmissions(
             core, management, SUBJECT_PRINCIPAL, self.execution.project_run
         )

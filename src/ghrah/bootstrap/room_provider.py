@@ -87,6 +87,7 @@ class RoomProvider:
         before: str | None = None,
         summary: bool = False,
         detail: dict | None = None,
+        activity: dict | None = None,
     ) -> ProviderResult:
         """读取轮次摘要页，或按偏移读取指定轮次的详情。"""
         return _result(
@@ -96,6 +97,7 @@ class RoomProvider:
                 before=before,
                 summary=summary,
                 detail=detail,
+                **({"activity": activity} if activity is not None else {}),
             )
         )
 

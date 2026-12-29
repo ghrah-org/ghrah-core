@@ -28,6 +28,7 @@ from .model_inputs import ProjectModelInputs
 from .model_results import read_model_result
 from .provider_calls import provider_reference
 from .room_model_assets import TOKEN_BYTES, RoomModelAssets
+from .room_previews import RoomPreviews
 
 
 class ProjectTextModel:
@@ -48,12 +49,15 @@ class ProjectTextModel:
         options: ModelOptions | None = None,
         model_inputs: ProjectModelInputs | None = None,
         *,
+        previews: RoomPreviews | None = None,
         step_timeout: float = DEFAULT_STEP_TIMEOUT_SECONDS,
     ) -> None:
         self._caller, self._path, self._domain, self._run = caller, path, domain, run
         self._assets = assets
         self._model_inputs = model_inputs
+        self._previews = previews
         self._mapping_windows = False
+        self._stream = False
         self.supports_large_reply = False
         self._endpoint = endpoint
         self._claim = claim
@@ -78,6 +82,7 @@ class ProjectTextModel:
             claim,
             configuration.model_options,
             self._model_inputs,
+            previews=self._previews,
             step_timeout=configuration.communication_timeout,
         )
 
@@ -164,6 +169,7 @@ class ProjectTextModel:
             or (expected_revision is not None and revision != expected_revision)
         ):
             raise ModelError("MODEL_CONFIGURATION_UNAVAILABLE")
+        self._stream = result.get("preview_v1") is True
         self._revision = revision
         self._token_limits = EndpointTokenLimits.from_wire(result.get("token_limits"))
         self._mapping_windows = result.get("input_mapping_windows") is True
@@ -286,6 +292,16 @@ class ProjectTextModel:
 
     async def _infer(self, handle: str, request: dict) -> object:
         executing = "messages" in request or "input_mapping" in request
+        if executing and self._stream and self._previews and self._claim:
+            with self._previews.lease(
+                self._claim, self, self._caller, self._path, self._domain, request["call_id"]
+            ) as token:
+                if token:
+                    request = {**request, "preview_token": token}
+                return await self._execute(handle, request, executing)
+        return await self._execute(handle, request, executing)
+
+    async def _execute(self, handle: str, request: dict, executing: bool) -> object:
         seconds = self._step_timeout if executing else DEFAULT_STEP_TIMEOUT_SECONDS
         deadline = asyncio.get_running_loop().time() + seconds if seconds >= 0 else None
         mapped = self.supports_large_reply and executing

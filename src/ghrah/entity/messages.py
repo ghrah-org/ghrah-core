@@ -114,6 +114,7 @@ class RoomTranscriptReadDTO(DTO):
     before: str | None = None
     summary: bool = False
     detail: dict | None = None
+    activity: dict | None = None
 
 
 @dataclass(frozen=True, slots=True)

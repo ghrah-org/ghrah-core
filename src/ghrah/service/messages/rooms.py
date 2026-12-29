@@ -1,6 +1,7 @@
 """Room 消息域应用服务：受理文本、读取对话、归档与人工输入响应。"""
 
 from base64 import b64encode
+from collections.abc import Callable
 from hashlib import sha256
 
 from ghrah.entity.common import ActionOutcome
@@ -32,9 +33,12 @@ SENDER = "project-room-viewer"
 class RoomService:
     """在 Room 运行时端口上编排消息受理、详情读取与人工确认。"""
 
-    def __init__(self, runtime: RoomRuntime) -> None:
+    def __init__(
+        self, runtime: RoomRuntime, activity: Callable[[RoomAddress, dict], dict] | None = None
+    ) -> None:
         """持有 Room 消息读写端口。"""
         self._runtime = runtime
+        self._activity = activity
 
     def append(
         self,
@@ -95,11 +99,32 @@ class RoomService:
         before: str | None = None,
         summary: bool = False,
         detail: dict | None = None,
+        activity: dict | None = None,
     ) -> ActionOutcome:
         """读取轮次摘要页，或按偏移读取指定轮次的详情。"""
         room = RoomAddress(project_id, room_id)
         if type(summary) is not bool:
             raise CoreError("INVALID_ARGUMENT", "Room 摘要模式无效")
+        if activity is not None:
+            fields = {"agent_id", "branch_id", "instance_id", "turn_id", "delivery_id"}
+            if (
+                summary
+                or before is not None
+                or detail is not None
+                or not isinstance(activity, dict)
+                or activity.keys() != fields | {"after", "generation"}
+                or any(
+                    not isinstance(activity[k], str) or not 0 < len(activity[k]) <= 256
+                    for k in fields
+                )
+                or type(activity["generation"]) is not int
+                or activity["generation"] < 1
+                or not isinstance(activity["after"], str)
+                or len(activity["after"]) > 32
+                or self._activity is None
+            ):
+                raise CoreError("INVALID_ARGUMENT", "Room 活动地址无效")
+            return ActionOutcome(self._activity(room, activity), "NO_EFFECT")
         if detail is not None:
             if summary or before is not None:
                 raise CoreError("INVALID_ARGUMENT", "Room 详情不可与分页模式同时使用")

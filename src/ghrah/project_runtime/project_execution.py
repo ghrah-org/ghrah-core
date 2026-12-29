@@ -20,6 +20,7 @@ from .project_model import ProjectTextModel
 from .provider_calls import call_provider
 from .room_messages import INPUT_KINDS
 from .room_model_assets import RoomModelAssets
+from .room_previews import RoomPreviews
 
 
 class ProjectExecution:
@@ -31,11 +32,13 @@ class ProjectExecution:
         caller: KernelClient,
         assets: RoomModelAssets,
         model_inputs: ProjectModelInputs,
+        previews: RoomPreviews | None = None,
     ) -> None:
         self._core = core
         self._caller = caller
         self._assets = assets
         self._model_inputs = model_inputs
+        self._previews = previews
 
     def project_run(self, run: AgentRun, domain: str, path: str) -> RunExecution:
         """为已获接纳的项目实例绑定模型与现有授权检查。"""
@@ -47,6 +50,7 @@ class ProjectExecution:
             self._assets,
             self._core.agents.get(run.agent_id).model_endpoint,
             model_inputs=self._model_inputs,
+            previews=self._previews,
         )
         return _ProjectRun(self._core, model, self._caller, run)
 
