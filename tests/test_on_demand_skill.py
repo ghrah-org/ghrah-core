@@ -107,3 +107,36 @@ def test_on_demand_requires_visible_skill(tmp_path, installed):
             _save(api, agent, visible=False, allowed=True)
         with pytest.raises(CoreError, match="同时授权"):
             _save(api, agent, bind=True, allowed=False)
+
+
+def test_guidance_requires_both_entries_and_a_readable_skill(tmp_path, installed):
+    """模型只在确实能找到并加载技能时收到使用提示，撤权后不保留。"""
+    from ghrah.legacy.agents.entity.branch_configuration import BranchConfiguration
+    from ghrah.legacy.agents.service.branch_tools import resolve_branch_tools
+
+    with (
+        open_core(tmp_path / "core.db", templates=(AgentTemplate("worker"),)) as core,
+        closing(AbilityLibrary(core, installed[0], core_tools)) as library,
+    ):
+        agent, _ = _claim(core, (SKILL_SEARCH,))
+        api = AbilityApi(core, library)
+        config = BranchConfiguration(
+            model_endpoint=None,
+            system_prompt="",
+            max_iterations=10,
+            communication_timeout=30.0,
+            abilities=(),
+            bindings=(),
+        )
+
+        def descriptions():
+            tools = resolve_branch_tools(core.abilities, agent, config).managed
+            return {tool.name: tool.spec.description for tool in tools}
+
+        _save(api, agent, allowed=True)
+        assert "主动" not in descriptions()["search_skills"]
+        core.abilities.grant(agent, SKILL_LOAD)
+        assert "in_load_scope" in descriptions()["search_skills"]
+        assert "实际任务" in descriptions()["load_skill"]
+        core.abilities.revoke(agent, SKILL)
+        assert "主动" not in descriptions()["search_skills"]

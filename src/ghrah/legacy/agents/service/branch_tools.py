@@ -11,6 +11,8 @@ from ghrah.legacy.ability.system_entries import (
     LOAD_SKILL,
     RUN_SCRIPT,
     SCRIPT_RUNNERS,
+    SKILL_LOAD,
+    SKILL_SEARCH,
     SYSTEM_ENTRIES,
     generic_target,
     system_binding,
@@ -82,6 +84,34 @@ def resolve_branch_tools(
                 spec = abilities.catalog.tool_spec(ref)
                 if spec is not None:
                     entries[ref.member] = system_binding(ref, spec)
+
+    # 只为配套的系统入口补充指引。预算预检和模型请求共用同一份声明。
+    search = entries.get(SKILL_SEARCH.member)
+    load = entries.get(SKILL_LOAD.member)
+    if (
+        search
+        and load
+        and search.ref == SKILL_SEARCH
+        and load.ref == SKILL_LOAD
+        and any(abilities.skill_available(ref) for ref in grants)
+    ):
+        for tool, hint in (
+            (
+                search,
+                "遇到可能有专门流程、格式或检查清单的任务，先主动用任务关键词搜索技能，"
+                "不必等用户点名。没有匹配时可换短关键词或留空浏览。闲聊无需搜索。"
+                "选择相关且 in_load_scope 为 true 的结果，按返回的精确 ref 调用 load_skill。",
+            ),
+            (
+                load,
+                "先用 search_skills 返回的 ref 读取正文，再用同一 ref 和正文声明的相对 path "
+                "按需读取参考资料。把规则用于实际任务并交付结果，不要只复述技能。"
+                "不得越过用户授权。加载失败时不要声称已使用该技能。",
+            ),
+        ):
+            entries[tool.name] = replace(
+                tool, spec=replace(tool.spec, description=tool.spec.description + " " + hint)
+            )
 
     chosen = (
         config.bindings
