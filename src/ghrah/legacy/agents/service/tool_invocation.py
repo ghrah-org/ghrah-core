@@ -78,7 +78,9 @@ def authorize_invocation(
     if not abilities.trusted_managed(invocation.ref):
         raise CoreError("TOOL_UNAVAILABLE", "受管工具的执行入口不可用")
     if invocation.ref in SCRIPT_RUNNERS and invocation.skill is not None:
-        if invocation.arguments["script"] not in abilities.skill_scripts(invocation.skill):
+        if invocation.arguments["script"] not in abilities.skill_scripts(
+            invocation.skill, agent_id=agent_id
+        ):
             raise CoreError("ABILITY_DENIED", "Skill 脚本执行许可已失效")
     if invocation.forwarded:
         policy = claim.tool_policy

@@ -5,6 +5,7 @@ import sqlite3
 from collections.abc import Callable, Iterable, Mapping
 from uuid import uuid4
 
+from ghrah.entity.ability import is_member_granted
 from ghrah.legacy.ability.binding_policy import (
     binding_snapshot,
     indexed_bindings,
@@ -142,6 +143,7 @@ class AbilityAccess(MemberAccessMixin):
                 entry = self._new_entry(ref, src="admin")
                 members.append(entry)
             axes = entry.setdefault("axes", {})
+            axes.pop("on_demand", None)
             changed = False
             if allowed:
                 changed = axes.get("bind") is not True or axes.get("grant_source") != "admin"
@@ -184,9 +186,19 @@ class AbilityAccess(MemberAccessMixin):
         """判断当下宿主能否提供该版本的技能内容。"""
         return ref in self._skills
 
-    def skill_scripts(self, ref: ToolRef) -> tuple[str, ...]:
+    def skill_scripts(self, ref: ToolRef, *, agent_id: str | None = None) -> tuple[str, ...]:
         """读取部署已接纳的脚本键，脚本范围在轮次领取时固定。"""
-        return self._skill_scripts.get(ref, ())
+        scripts = self._skill_scripts.get(ref, ())
+        if (
+            scripts
+            and agent_id is not None
+            and not any(
+                _same_member(item, ref) and is_member_granted(item)
+                for item in self._bound_entries(agent_id)
+            )
+        ):
+            return ()
+        return scripts
 
     def conversation_available(self, ref: ToolRef) -> bool:
         """报告宿主是否提供此纯文本回复能力。"""
@@ -200,9 +212,11 @@ class AbilityAccess(MemberAccessMixin):
         return any(bound_member_ref(entry) in self._conversations for entry in entries)
 
     def granted_members(self, agent_id: str) -> tuple[ToolRef, ...]:
-        """从绑定成员实时生成精确引用，缺失实现时显式失败。"""
+        """从当前授权生成精确引用，含允许按需读取的 Skill。"""
         require_agent(self._db, agent_id)
-        return self._validate_bound_entries(self._bound_entries(agent_id))
+        return self._validate_bound_entries(
+            item for item in self._raw_members(agent_id) if is_member_granted(item)
+        )
 
     def apply_template_grants(self, agent_id: str, refs: Iterable[ToolRef]) -> None:
         """同步规则来源绑定并保留管理员显式授予或撤销。"""
@@ -218,7 +232,7 @@ class AbilityAccess(MemberAccessMixin):
                 axes = entry.setdefault("axes", {})
                 if axes.get("grant_source") == "admin":
                     continue
-                was = axes.get("bind") is True
+                was = is_member_granted(entry)
                 if was:
                     ref = bound_member_ref(entry)
                     keep = ref in desired
@@ -226,6 +240,7 @@ class AbilityAccess(MemberAccessMixin):
                     keep = False
                 if was and not keep:
                     axes["bind"] = False
+                    axes.pop("on_demand", None)
                     axes.pop("tools", None)
                     changed = True
             for ref in desired:
@@ -239,6 +254,7 @@ class AbilityAccess(MemberAccessMixin):
                     continue
                 if axes.get("bind") is not True:
                     axes["bind"] = True
+                    axes.pop("on_demand", None)
                     axes.pop("tools", None)
                     changed = True
                 if axes.get("visible") is not True:
@@ -336,7 +352,7 @@ class AbilityAccess(MemberAccessMixin):
             before = read_instance_members(db, agent_id) or []
             check_member_revision(agent_id, before, expected_revision)
             previously_bound = {
-                bound_member_ref(i) for i in before if is_member_bound(i) and i.get("version")
+                bound_member_ref(i) for i in before if is_member_granted(i) and i.get("version")
             }
             for ref in bound_refs:
                 if ref not in previously_bound:

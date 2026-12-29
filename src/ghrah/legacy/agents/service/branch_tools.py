@@ -141,7 +141,7 @@ def resolve_branch_tools(
         reachable.extend(
             ToolTarget(ref, "script", script)
             for ref in grants
-            for script in abilities.skill_scripts(ref)
+            for script in abilities.skill_scripts(ref, agent_id=agent_id)
         )
     return ResolvedTools(
         tuple(sorted(rows, key=lambda row: row.binding.name)),

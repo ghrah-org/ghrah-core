@@ -12,6 +12,10 @@ Core 负责 Agent 执行、消息、能力目录和持久化。Python 导入路�
 
 管理端用 `ability_inspect` 读取成员，项目端用 `project_agent_ability_list` 读取成员列表。两个结果中的 `revision` 对应同一 Agent 的成员快照。授权、撤权和整表更新都须提交读取时的非空字符串 `expected_revision`。管理端动作是 `ability_grant`、`ability_revoke`、`ability_members_update`，项目端动作是 `project_agent_ability_grant`、`project_agent_ability_revoke`、`project_agent_ability_update_members`。
 
+从 Core 修订 25 开始，实例成员列表用 `allowed` 表示授权，Skill 的 `bind` 决定是否常驻模型请求。整表更新时，按需读取的 Skill 须保留 `visible: true`、`allowed: true` 和 `bind: false`。省略 `allowed` 时沿用 `bind`，旧记录中仅可见的成员不会获得权限。普通工具仍需绑定才能授权。
+
+按需授权只允许搜索和读取本轮范围内的正文及声明文本资源，仍须分别授予 `search_skills` 与 `load_skill`。执行脚本还需要常驻绑定、执行入口和部署许可。撤权后同一轮的后续调用也会重新核对权限，先前返回的引用不能继续加载。
+
 整表更新可先传 `preview: true` 预览工具名。确认时提交原草稿和原修订，省略预览标志。Core 在写入事务中再次核对成员、授权和绑定。遇到 `REVISION_CONFLICT` 时保留草稿，重读并对照最新状态。撤权只匹配指定包、版本和成员。同名成员仅存在于其他版本时会返回 `ABILITY_VERSION_MISMATCH`。项目端无法移除管理员明确拒绝的成员或恢复其权限，须由管理员重新授权。
 
 活动轮次可按需读取当前模型尝试的正文预览。预览随尝试结束而失效，不写入正式消息。旧工作进程仍可返回完整回复。
@@ -64,7 +68,7 @@ Web 使用 Observer 正式交付的[宿主类型 0.2.0](web/src/vendor/ghrah-obs
 
 ## 程序升级与数据
 
-系统包 `ghrah-core` 0.3.0-alpha.0 修订 10 要求同一系列的 Kernel 0.1.0-alpha.0 修订至少为 4。可选包 `core-ability-web` 0.3.0-alpha.0 修订 4 提供 `ability.js`。管理界面和项目应用须同步支持成员修订，旧客户端缺少修订参数时写入会被拒绝。能力服务定义为 [core-abilities.toml](core-abilities.toml)。
+系统包 `ghrah-core` 0.3.0-alpha.0 修订 25 要求同一系列的 Kernel 0.1.0-alpha.0 修订至少为 4。可选包 `core-ability-web` 0.3.0-alpha.0 修订 4 提供 `ability.js`。管理界面和项目应用须同步支持成员修订，旧客户端缺少修订参数时写入会被拒绝。能力服务定义为 [core-abilities.toml](core-abilities.toml)。
 
 本次交付保持 `core.sqlite3` 数据版本 46。程序归档不带实例数据库、外部能力安装根或用户配置。升级沿用原有 `data_dir` 和 `ability_install_root`。切回旧组合前须确认其仍能读取当前数据，保留所有业务记录与授权。
 

@@ -20,7 +20,7 @@ def handler(core: Core, library: AbilityLibrary) -> HostedTool:
         script, parameters = arguments["script"], arguments["arguments"]
         assert isinstance(script, str) and isinstance(parameters, dict)
         access = core.abilities
-        if script not in access.skill_scripts(ref) or not access.explain(run.agent_id, ref).allowed:
+        if script not in access.skill_scripts(ref, agent_id=run.agent_id):
             raise CoreError("ABILITY_DENIED", "没有该 Skill 脚本的有效执行许可")
         invocation.authorize()
         source = library.script_source(ref, script)

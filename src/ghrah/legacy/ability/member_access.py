@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable, Mapping
 
+from ghrah.entity.ability import is_member_granted
 from ghrah.legacy.ability.catalog import require_member
 from ghrah.legacy.ability.member_bindings import (
     bound_member_ref,
@@ -39,7 +40,7 @@ class MemberAccessMixin:
         return [entry for entry in self._raw_members(agent_id) if is_member_bound(entry)]
 
     def explain(self, agent_id: str, ref: ToolRef) -> GrantDecision:
-        """说明一个精确成员对 Agent 的有效权限，绑定即授权。"""
+        """核对精确成员的授权，含不常驻模型请求的 Skill。"""
         require_agent(self._db, agent_id)
         return self._decision(self._raw_members(agent_id), ref)
 
@@ -63,7 +64,7 @@ class MemberAccessMixin:
             require_member(self._db, ref)
             return GrantDecision(False, None)
         axes = [entry.get("axes") or {} for entry in entries]
-        if any(axis.get("bind") is True for axis in axes):
+        if any(is_member_granted(entry) for entry in entries):
             source = (
                 "admin" if any(axis.get("grant_source") == "admin" for axis in axes) else "template"
             )

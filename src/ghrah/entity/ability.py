@@ -1,5 +1,6 @@
 """能力目录与实例成员池的中性动作名和成员身份规则。"""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from ghrah.entity.common import DTO
@@ -13,6 +14,18 @@ CATALOG_ACTIONS = (
 )
 
 MEMBER_KEYS = ("namespace", "name", "member", "type", "version", "ability_type", "data")
+
+
+def is_member_granted(entry: Mapping) -> bool:
+    """旧成员沿用绑定授权。只有显式获准按需读取的 Skill 可以不绑定正文。"""
+    axes = entry.get("axes") or {}
+    if axes.get("admin_denied") is True:
+        return False
+    return axes.get("bind") is True or (
+        entry.get("type") == "skill"
+        and axes.get("visible") is True
+        and axes.get("on_demand") is True
+    )
 
 
 def package_name(namespace: object, name: object) -> str:

@@ -58,7 +58,7 @@ class Discovery:
         if self._core.abilities.registry.request_kind(ref):
             data = {**data, "input_schema": request_schema(data["input_schema"])}
         return {
-            **self._summary(ref, policy, data, state),
+            **self._summary(ref, policy, data, state, run.agent_id),
             **{
                 key: data[key]
                 for key in ("description", "input_schema", "output_schema", "effects")
@@ -125,7 +125,7 @@ class Discovery:
                 continue
             if len(items) == limit:
                 return {"items": items, "next_cursor": items[-1]["ref"]}
-            summary = self._summary(ref, policy, data, state)
+            summary = self._summary(ref, policy, data, state, run.agent_id)
             if entry == SKILL_SEARCH:
                 summary["in_load_scope"] = any(
                     target.ref == ref and target.effect == "skill"
@@ -141,7 +141,7 @@ class Discovery:
         return {"items": items, "next_cursor": None}
 
     def _summary(
-        self, ref: ToolRef, policy: TurnToolPolicy, data: dict, state: MemberState
+        self, ref: ToolRef, policy: TurnToolPolicy, data: dict, state: MemberState, agent_id: str
     ) -> dict:
         result = {
             "ref": asdict(ref),
@@ -154,7 +154,7 @@ class Discovery:
             "in_turn_scope": any(target.ref == ref for target in policy.on_demand_targets),
         }
         if state.kind == "skill":
-            admitted = self._core.abilities.skill_scripts(ref)
+            admitted = self._core.abilities.skill_scripts(ref, agent_id=agent_id)
             result["scripts"] = [
                 target.script
                 for target in policy.on_demand_targets

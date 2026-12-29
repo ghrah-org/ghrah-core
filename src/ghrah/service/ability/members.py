@@ -7,6 +7,7 @@ from uuid import uuid4
 from ghrah.entity import ActionOutcome
 from ghrah.entity.ability import (
     MEMBER_KEYS,
+    is_member_granted,
     local_member,
     package_name,
     qualified_member,
@@ -86,7 +87,7 @@ class InstanceMembersService:
                     "kind": stored["type"],
                     "visible": bool(axes.get("visible", True)),
                     "bind": bind,
-                    "allowed": bind,
+                    "allowed": is_member_granted(stored),
                     "admin_denied": _denied(stored),
                     "bindable": bool(state and state.get("bindable")),
                     "grantable": bool(state and state.get("grantable")),
@@ -138,9 +139,10 @@ class InstanceMembersService:
         for item in members:
             if (
                 not isinstance(item, dict)
-                or item.keys() != {"ref", "visible", "bind"}
+                or item.keys() - {"allowed"} != {"ref", "visible", "bind"}
                 or type(item["visible"]) is not bool
                 or type(item["bind"]) is not bool
+                or ("allowed" in item and type(item["allowed"]) is not bool)
             ):
                 raise CoreError("INVALID_ARGUMENT", "实例成员项无效")
             requested = _ref(item["ref"])
@@ -151,7 +153,10 @@ class InstanceMembersService:
                 "member": local_member(package, requested["member"]),
             }
             visible, bind = item["visible"], item["bind"]
-            if bind and not visible:
+            allowed = item.get("allowed", bind)
+            if bind and not allowed:
+                raise CoreError("INVALID_ARGUMENT", "绑定成员须同时授权")
+            if allowed and not visible:
                 raise CoreError("INVALID_ARGUMENT", "已绑定成员必须可见")
             member = qualified_member(package, requested["member"])
             key = (package, member, ref["version"])
@@ -167,7 +172,7 @@ class InstanceMembersService:
             versions.add(ref["version"])
             seen.add(key)
             old = previous.get(key)
-            if old is not None and bind and _denied(old):
+            if old is not None and allowed and _denied(old):
                 raise CoreError("ABILITY_DENIED", "该版本已由管理员撤销，请由管理员重新授权")
             if old is None:
                 if self._members.template_candidate(ref) is None:
@@ -185,15 +190,21 @@ class InstanceMembersService:
             else:
                 entry = {name: old[name] for name in MEMBER_KEYS}
             axes: dict[str, Any] = dict(old.get("axes") or {}) if old else {}
-            was_bound = axes.get("bind") is True
-            if bind and not was_bound:
-                if old is not None and self._members.template_candidate(ref) is None:
+            if allowed and not bind and entry["type"] != "skill":
+                raise CoreError("INVALID_ARGUMENT", "只有 Skill 可以按需读取")
+            was_allowed = old is not None and is_member_granted(old)
+            if old is not None and allowed and (not was_allowed or (bind and not axes.get("bind"))):
+                if self._members.template_candidate(ref) is None:
                     raise CoreError("ABILITY_UNAVAILABLE", "该版本当前不可授予")
-                if entry["type"] != "skill":
-                    pending[ToolRef(**ref)] = axes
+            if bind and not was_allowed and entry["type"] != "skill":
+                pending[ToolRef(**ref)] = axes
+            if allowed and not bind:
+                axes["on_demand"] = True
+            else:
+                axes.pop("on_demand", None)
             if not bind:
                 axes.pop("tools", None)
-                if was_bound:
+                if was_allowed and not allowed:
                     axes.pop("grant_source", None)
             axes.update(visible=visible, bind=bind)
             entry["axes"] = axes
@@ -229,7 +240,7 @@ class InstanceMembersService:
             )
         bound = []
         for item in desired:
-            if not item["axes"]["bind"]:
+            if not is_member_granted(item):
                 continue
             package = package_name(item["namespace"], item["name"])
             bound.append(
@@ -270,6 +281,7 @@ class InstanceMembersService:
                     "ref": {"package": pkg, "member": full, "version": version},
                     "visible": bool(axes.get("visible", True)),
                     "bind": bind if (pkg, full, version) == key else bool(axes.get("bind")),
+                    "allowed": bind if (pkg, full, version) == key else is_member_granted(entry),
                 }
             )
         if key not in keys:
