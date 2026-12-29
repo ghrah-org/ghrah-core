@@ -36,13 +36,19 @@ class ProjectAgentFacade:
     """核对项目归属并转交具名查询、管理命令及成员服务。"""
 
     def __init__(
-        self, manager: Any, queries: Any, abilities: Any, require_owner: Callable[[str], None]
+        self,
+        manager: Any,
+        queries: Any,
+        abilities: Any,
+        require_owner: Callable[[str], None],
+        previews: Any = None,
     ) -> None:
         """所有项目动作共用 Subject 的归属校验。"""
         self._manager = manager
         self._queries = queries
         self._abilities = abilities
         self._require_owner = require_owner
+        self._previews = previews
 
     def routes(self) -> tuple[RouteSpec, ...]:
         """显式列出项目 Agent 动作路由；共享动作只登记一次。"""
@@ -162,8 +168,14 @@ class ProjectAgentFacade:
     async def project_agent_model(
         self, context: CallContext, arguments: ProjectAgentModelDTO
     ) -> ActionOutcome:
-        """读取项目 Agent 的模型端点与配置修订。"""
+        """读取项目 Agent 的模型端点与配置修订，或接收工作进程的流式预览帧。"""
         self._require_owner(arguments.agent_id)
+        if arguments.preview is not None and self._previews is not None:
+            accepted = self._previews.update(arguments.agent_id, arguments.preview)
+            return as_outcome(
+                ActionOutcome({"accepted": accepted}, "NO_EFFECT"),
+                Action.PROJECT_AGENT_MODEL,
+            )
         return as_outcome(self._queries.model(**arguments.as_wire()), Action.PROJECT_AGENT_MODEL)
 
     async def project_agent_usage(

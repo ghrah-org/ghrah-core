@@ -3,6 +3,7 @@
 import json
 import logging
 import sqlite3
+from contextlib import nullcontext
 from dataclasses import asdict
 
 from ghrah.legacy.ability.access import AbilityAccess
@@ -176,7 +177,8 @@ class ContextOperations:
     def configuration(self, agent_id: str, branch_id: str) -> dict:
         """读取该 Agent 分支的当前配置和来源节点。"""
         identifier(branch_id, "分支标识")
-        with transaction(self._db):
+        # 链查询已固定读取快照；独立调用时仍需提交重建的配置缓存。
+        with nullcontext() if self._db.in_transaction else transaction(self._db):
             snapshot = self._messages.action_chains.configuration(agent_id, branch_id)
             config = snapshot.configuration
             tools = resolve_branch_tools(self._abilities, agent_id, snapshot.for_admission())

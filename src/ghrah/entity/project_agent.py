@@ -1,15 +1,17 @@
 """项目 Agent 读面与控制动作的类型化输入 DTO。"""
 
 from dataclasses import dataclass
+from typing import Any
 
 from ghrah.entity.common import DTO
 
 
 @dataclass(frozen=True, slots=True)
 class ProjectAgentModelDTO(DTO):
-    """读取项目 Agent 模型端点与配置修订的输入。"""
+    """读取项目 Agent 模型端点与配置修订，或上报活动步骤的流式预览。"""
 
     agent_id: str
+    preview: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)

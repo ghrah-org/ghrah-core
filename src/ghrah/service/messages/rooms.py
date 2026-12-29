@@ -18,6 +18,7 @@ from ghrah.legacy.errors import CoreError
 from ghrah.legacy.validation import identifier
 from ghrah.ports.messages import RoomRuntime
 from ghrah.service.agents.views import PAGE_SIZE, history_before
+from ghrah.service.messages.generation_preview import GenerationPreviewStore
 from ghrah.service.messages.room_views import (
     encode_room_payload,
     turn_detail_wire,
@@ -32,9 +33,12 @@ SENDER = "project-room-viewer"
 class RoomService:
     """在 Room 运行时端口上编排消息受理、详情读取与人工确认。"""
 
-    def __init__(self, runtime: RoomRuntime) -> None:
-        """持有 Room 消息读写端口。"""
+    def __init__(
+        self, runtime: RoomRuntime, *, previews: GenerationPreviewStore | None = None
+    ) -> None:
+        """持有 Room 消息读写端口及可选的活动轮次流式预览表。"""
         self._runtime = runtime
+        self._previews = previews
 
     def append(
         self,
@@ -114,7 +118,8 @@ class RoomService:
             limit=PAGE_SIZE + 1,
         )
         tools, inputs = ({}, {}) if summary else self._details(room, rows)
-        page = turn_page(rows, tools=tools, inputs=inputs, summary=summary)
+        previews = {} if summary else self._active_previews(rows)
+        page = turn_page(rows, tools=tools, inputs=inputs, previews=previews, summary=summary)
         return ActionOutcome(
             {
                 **page,
@@ -206,6 +211,25 @@ class RoomService:
                 }
             )
         return tools, inputs
+
+    def _active_previews(self, rows: tuple[DeliveryView, ...]) -> dict[str, dict]:
+        """仅为正在处理中的主投递轮次附加内存流式预览，已结算轮次绝不附带。"""
+        if self._previews is None:
+            return {}
+        out: dict[str, dict] = {}
+        for row in rows:
+            delivery = row.delivery
+            if delivery.position != 0 or delivery.control_state != "processing" or not row.turn_id:
+                continue
+            snapshot = self._previews.get(
+                delivery.agent_id,
+                row.turn_id,
+                delivery.delivery_id,
+                delivery.execution_generation,
+            )
+            if snapshot is not None:
+                out[row.turn_id] = snapshot
+        return out
 
     def archive(self, *, project_id: str, room_id: str) -> ActionOutcome:
         """手动归档已完成的旧轮次。"""
