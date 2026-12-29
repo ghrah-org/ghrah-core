@@ -50,6 +50,7 @@ def build_dispatcher(
     model_inputs: Any,
     ask: Any = None,
     delegated_actions: dict[str, dict[str, str]] | None = None,
+    previews: Any = None,
 ) -> Dispatcher:
     """把已有服务交给薄门面，显式收集全部路由后一次性冻结。"""
     administrator = config["administrator"]
@@ -78,7 +79,9 @@ def build_dispatcher(
             managed_agents=managed_agents,
             admissions=admissions,
         ),
-        ProjectAgentFacade(agent_manager, project_queries, project_abilities, require_owner),
+        ProjectAgentFacade(
+            agent_manager, project_queries, project_abilities, require_owner, previews=previews
+        ),
         MessageFacade(messages, ask),
         RoomFacade(room_messages, assets, require_owner),
         LifecycleFacade(

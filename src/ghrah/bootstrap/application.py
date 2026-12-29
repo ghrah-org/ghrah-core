@@ -73,6 +73,7 @@ from ghrah.service.agents.project import ProjectAgentQueryService
 from ghrah.service.agents.project_abilities import ProjectAbilityService
 from ghrah.service.executor import EXECUTOR_CONTROL
 from ghrah.service.messages import MessageService
+from ghrah.service.messages.generation_preview import GenerationPreviewStore
 from ghrah.service.messages.rooms import RoomService
 from ghrah_kernel.context import ProviderContext
 from ghrah_kernel.integration.identity import StaticIdentityConfig
@@ -167,8 +168,9 @@ class CoreApplication:
 
     def _build_management(self) -> None:
         core, config, worker = self._core, self._config, self._worker
+        self.previews = GenerationPreviewStore()
         self.message_service = MessageService(core)
-        self.room_messages = RoomService(RoomRuntimeAdapter(core))
+        self.room_messages = RoomService(RoomRuntimeAdapter(core), previews=self.previews)
         self.assets = room_model_assets.RoomModelAssets(core, worker.caller)
         self.model_inputs = ProjectModelInputs(core)
         limits = SlotLimits(
@@ -225,6 +227,7 @@ class CoreApplication:
             config=config,
             service=self._service,
             model_inputs=self.model_inputs,
+            previews=self.previews,
         )
         validate_contract(load_manifest(), SCHEMES, self.dispatcher.routes)
         self.host = CoreProviderHost(
