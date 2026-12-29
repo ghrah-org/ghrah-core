@@ -4,7 +4,7 @@ import asyncio
 from contextlib import suppress
 from uuid import uuid4
 
-from ghrah.legacy.ability.records import BoundTool
+from ghrah.legacy.ability.records import BoundTool, ToolRef
 from ghrah.legacy.agents.entity.directory import AgentRun
 from ghrah.legacy.agents.entity.model_options import ModelOptions
 from ghrah.legacy.agents.entity.model_usage import MeteredReply, TokenUsage
@@ -29,6 +29,19 @@ from .model_results import read_model_result
 from .provider_calls import provider_reference
 from .room_model_assets import TOKEN_BYTES, RoomModelAssets
 from .room_previews import RoomPreviews
+
+_SHELL = ToolRef("ghrah.shell", "0.1.0", "execute_command")
+
+
+def _workspace_tools(tools: tuple[BoundTool, ...]) -> dict[str, str]:
+    return {
+        tool.ref.member: tool.name
+        for tool in tools
+        if (tool.ref.package == "ghrah.fs" and tool.ref.member in ("read_file", "write_file"))
+        or (
+            tool.ref.package == "ghrah.skill" and tool.ref.member in ("search_skills", "load_skill")
+        )
+    }
 
 
 class ProjectTextModel:
@@ -195,7 +208,17 @@ class ProjectTextModel:
     ) -> dict:
         request = {**self._address(call_id), "messages": [input_wire(item) for item in inputs]}
         if tools:
-            request["tools"] = [tool_definition(tool) for tool in tools]
+            definitions = []
+            for tool in tools:
+                definition = tool_definition(tool)
+                if tool.ref == _SHELL:
+                    definition["description"] += (
+                        " 只有当前任务确实需要命令时才申请审批。优先用已提供的文件工具读写，"
+                        "写入成功的 bytes_written 已给出字节数。除非用户再次要求，"
+                        "不要重复此前已完成的命令来核对文件。"
+                    )
+                definitions.append(definition)
+            request["tools"] = definitions
         return request
 
     def measure_input(
@@ -205,6 +228,9 @@ class ProjectTextModel:
         request = self._request(inputs, tools, call_id)
         messages = tuple(item for item in inputs if isinstance(item, Message))
         token = "0" * TOKEN_BYTES if RoomModelAssets.validate(self._claim, messages) else None
+        if token and "read_file" in _workspace_tools(tools):
+            # 只有持有有效领取后才能向 Subject 核实工作区副本，派发时重算实际预算。
+            return self._with_budget(request, token)
         if token and self._attachments is False:
             raise ModelError("MODEL_ATTACHMENT_UNSUPPORTED")
         if self._vision is False and any(b.type == "image" for m in messages for b in m.blocks):
@@ -234,7 +260,7 @@ class ProjectTextModel:
             or not self.supports_tool_calls
         ):
             raise ModelError("MODEL_TOOLS_UNSUPPORTED")
-        result = await self._exchange(self._request(inputs, tools, call_id), messages)
+        result = await self._exchange(self._request(inputs, tools, call_id), messages, tools)
         if not isinstance(result, dict):
             raise ModelError("INVALID_MODEL_OUTPUT")
         text, error = result.get("text"), result.get("error")
@@ -260,9 +286,28 @@ class ProjectTextModel:
             diagnostic if isinstance(diagnostic, str) and len(diagnostic) <= 1024 else None,
         )
 
-    async def _exchange(self, request: dict, messages: tuple[Message, ...]) -> object:
+    async def _exchange(
+        self, request: dict, messages: tuple[Message, ...], tools: tuple[BoundTool, ...] = ()
+    ) -> object:
         try:
             with self._assets.lease(self._claim, self._domain, messages) as token:
+                if token and "read_file" in (names := _workspace_tools(tools)):
+                    if not await self._assets.prefer_workspace(
+                        self._domain,
+                        token,
+                        request,
+                        names,
+                        native_images=self._vision is True and self._attachments is not False,
+                    ):
+                        token = None
+                    elif self._attachments is False:
+                        raise ModelError("MODEL_ATTACHMENT_UNSUPPORTED")
+                    elif self._vision is False and any(
+                        b["type"] == "image"
+                        for m in request["messages"]
+                        for b in m.get("blocks", ())
+                    ):
+                        raise ModelError("MODEL_IMAGE_UNSUPPORTED")
                 budget = self._with_budget(request, token)
                 if not budget.fits_ipc:
                     raise ModelError("MODEL_INPUT_TOO_LARGE")

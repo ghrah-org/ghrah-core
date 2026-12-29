@@ -100,7 +100,7 @@ async def test_project_iteration_retry_and_switch_during_tool(tmp_path, monkeypa
         )
         return "回声结果"
 
-    async def exchange(model, request, messages):
+    async def exchange(model, request, messages, tools=()):
         endpoint = request["model_endpoint"]
         if "messages" not in request:
             revisions.append((endpoint, request["endpoint_revision"]))
