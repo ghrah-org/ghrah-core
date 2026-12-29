@@ -103,6 +103,8 @@ class Discovery:
         ):
             raise CoreError("INVALID_TOOL_ARGUMENTS", "发现查询或页大小无效")
         search = query.strip().casefold()
+        # 模型常把多个技能关键词用空格分隔。工具搜索仍按整段匹配。
+        terms = search.split() if kind == "skill" else [search]
         after = _key(exact_ref(cursor)) if cursor is not None else ("", "", "")
         items = []
         for ref in self._core.abilities.granted_members(run.agent_id):
@@ -117,12 +119,10 @@ class Discovery:
             ):
                 continue
             data = self._library.member(ref)["data"]
-            if (
-                search
-                and search
-                not in " ".join((*_key(ref), data["title"], data["description"])).casefold()
-            ):
-                continue
+            if search:
+                text = " ".join((*_key(ref), data["title"], data["description"])).casefold()
+                if not all(term in text for term in terms):
+                    continue
             if len(items) == limit:
                 return {"items": items, "next_cursor": items[-1]["ref"]}
             summary = self._summary(ref, policy, data, state, run.agent_id)

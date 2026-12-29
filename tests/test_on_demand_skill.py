@@ -64,6 +64,8 @@ async def test_discovered_skill_and_revoke_during_turn(tmp_path, installed, revo
 
         def check(values):
             items = values["find"]["items"]
+            assert values["terms"]["items"] == items
+            assert not values["miss"]["items"]
             assert values["script"] == {"error": "ABILITY_DENIED"}
             if revoked:
                 assert not items
@@ -77,6 +79,8 @@ async def test_discovered_skill_and_revoke_during_turn(tmp_path, installed, revo
         args = {"ref": asdict(SKILL)}
         calls = (
             ToolCall("find", "search_skills", {"query": "report-guide"}),
+            ToolCall("terms", "search_skills", {"query": " 测试技能  REPORT-guide "}),
+            ToolCall("miss", "search_skills", {"query": "测试技能 不相关"}),
             ToolCall("script", "run_script", {**args, "script": "render", "arguments": {}}),
             ToolCall("body", "load_skill", args),
             ToolCall("asset", "load_skill", {**args, "path": "assets/example.md"}),
@@ -136,6 +140,7 @@ def test_guidance_requires_both_entries_and_a_readable_skill(tmp_path, installed
         _save(api, agent, allowed=True)
         assert "主动" not in descriptions()["search_skills"]
         core.abilities.grant(agent, SKILL_LOAD)
+        assert "留空 query" in descriptions()["search_skills"]
         assert "in_load_scope" in descriptions()["search_skills"]
         assert "实际任务" in descriptions()["load_skill"]
         core.abilities.revoke(agent, SKILL)
