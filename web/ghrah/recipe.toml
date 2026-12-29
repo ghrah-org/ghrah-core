@@ -25,10 +25,14 @@ argv = ["pnpm", "run", "build"]
 from = "main/dist/ability.js"
 to = "web/core/ability.js"
 
+[[stage]]
+from = "main/dist/icons/"
+to = "web/core/icons/"
+
 [packages.core-ability-web]
 version = "0.3.0-alpha.0"
-revision = 4
+revision = 5
 summary = "能力管理界面"
 license = "Apache-2.0"
 maintainers = ["ghrah"]
-files = [{ path = "web/core/", export = "core", format = "web-assets", members = ["ability.js"] }]
+files = [{ path = "web/core/", export = "core", format = "web-assets", members = ["ability.js", "icons/ability.svg", "icons/manifest.json"] }]

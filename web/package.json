@@ -4,7 +4,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "build": "pnpm typecheck && esbuild src/ability.ts --bundle --format=esm --target=es2022 --alias:vue=/shell/vue.js --external:/shell/vue.js --outfile=dist/ability.js",
+    "build": "pnpm typecheck && esbuild src/ability.ts --bundle --format=esm --target=es2022 --alias:vue=/shell/vue.js --external:/shell/vue.js --outfile=dist/ability.js && node -e \"require('node:fs').cpSync('src/icons','dist/icons',{recursive:true})\"",
     "typecheck": "tsc"
   },
   "devDependencies": {
