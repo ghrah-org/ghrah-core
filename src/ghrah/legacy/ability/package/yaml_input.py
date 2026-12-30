@@ -4,10 +4,12 @@
 
 """拒绝重复键的 Ability YAML 入口。"""
 
+from collections.abc import Iterator
 from typing import Any
 
 import yaml
-from ghrah.legacy.ability.package.errors import ManifestValidationError
+
+from .errors import ManifestValidationError
 
 try:  # libyaml 可用时用 C loader；不可用则退回纯 Python（慢 ~8 倍，但语义一致）
     from yaml import CSafeLoader as _SafeLoader
@@ -65,3 +67,23 @@ def load_yaml(raw: str) -> Any:
         yaml.YAMLError: 文本不是合法 YAML。
     """
     return yaml.load(raw, Loader=_UniqueLoader)
+
+
+def field_differences(old: object, new: object, path: str = "") -> Iterator[str]:
+    """逐字段比较清单，忽略映射顺序，保留列表顺序和标量类型。"""
+    if type(old) is not type(new):
+        yield path
+    elif isinstance(old, dict):
+        for key in sorted(old.keys() | new.keys(), key=str):
+            field = f"{path}.{key}" if path else str(key)
+            if key not in old or key not in new:
+                yield field
+            else:
+                yield from field_differences(old[key], new[key], field)
+    elif isinstance(old, list):
+        if len(old) != len(new):
+            yield path
+        for i, (a, b) in enumerate(zip(old, new, strict=False)):
+            yield from field_differences(a, b, f"{path}[{i}]")
+    elif old != new:
+        yield path

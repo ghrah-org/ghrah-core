@@ -43,6 +43,33 @@ uv run --offline --no-project --python 3.15.2 python -I -B tools/deliver.py \
 
 脚本核验 Kernel 摘要、wheel 元数据、能力定义与依赖。在空环境安装运行依赖与两个 wheel，检查无桌面导入，再安装测试依赖运行完整 Python 测试。通过后输出系统包、Core wheel、服务定义、Python 接口清单、样本、mei 记录与 `receipt.json`。回执记录源码提交、目标、程序包修订、数据版本和文件摘要。
 
+## 独立构建能力包静态规则
+
+修订 31 起，Core 与作者库共用 [能力包规则](src/ghrah/legacy/ability/package)。Core 继续独立交付一个 wheel。作者库 `ghrah-ability-format` 使用单独的导入名 `ghrah_ability_format`，只有 Pydantic 与 PyYAML 两项直接依赖。无需安装 Core、Kernel、MCP SDK 或启动实例。
+
+在仓库根用 CPython 3.15.2 和 uv 离线构建。准备上述构建缓存、[Linux 依赖锁](tools/ability-format-linux-x86_64.txt)中的 wheel 及两个不存在的绝对路径 `AUTHOR`、`ENV_DIR`。独立构建可以省略 `--core-wheel`。联合交付时传入同批 Core wheel，逐文件核对共享源码。输出包括 wheel、依赖锁和 `receipt.json`，回执记录源码和制品 SHA-256。只有干净检出才会记录源提交。
+
+```sh
+python3.15 -I -B tools/build_ability_format.py --out "$AUTHOR" \
+  --core-wheel "$OUTPUT"/ghrah_core-*.whl
+uv venv --offline --python 3.15.2 "$ENV_DIR"
+uv pip install --offline --python "$ENV_DIR/bin/python" --no-index --require-hashes \
+  --find-links "$WHEELS" -r "$AUTHOR/ability-format-linux-x86_64.txt"
+uv pip install --offline --python "$ENV_DIR/bin/python" --no-index --no-deps \
+  "$AUTHOR"/ghrah_ability_format-*.whl
+uv pip check --python "$ENV_DIR/bin/python"
+checker="$PWD/tools/check_ability_format.py"
+(cd "$ENV_DIR" && bin/python -I -B "$checker")
+```
+
+[安装检查](tools/check_ability_format.py)从本仓读取固定的合成输入和预期结果，测试环境无需 pytest。调用方从 `ghrah_ability_format.authoring` 导入以下函数，参数均为 `pathlib.Path`。
+
+- `build_source(包根)` 在临时副本重建 v2。返回的 `manifest` 为拟写入的 YAML，`differences` 列出差异字段，`diagnostics` 提示仅能核对显式索引的模型。调用方决定是否写回。裸 Skill 可直接归档，重建前先采用 `skills/<名称>/SKILL.md` 布局。
+- `check_source(包根)` 重建并检查语义。清单缺失或过期时抛出 `ManifestValidationError`。两种目录调用都不写源树，`files` 和 `package_digest` 描述按拟生成清单规范化的副本。仅改变排版可能通过语义检查，但改变实际安装摘要。
+- `inspect_archive(ZIP)` 按 Core 导入顺序预览，已有清单优先。使用它核对归档对应的目录摘要。判断清单是否与源码同步应使用 `check_source`。MCP 只检查声明并返回 `server`，不生成运行快照摘要。
+
+静态检查不导入作者模块，也不验证部署依赖、工具注册、许可或授权。模型无法推导时可声明 `INPUT_SCHEMA`、`OUTPUT_SCHEMA`。可推导时显式索引须与模型一致。
+
 ## 独立运行协议测试
 
 交付脚本在未安装客户端时验证拒绝 UI 的行为。指定客户端后还会核对首次登记和重复登记。另在仓库根目录安装刚交付的 wheel，运行 Node 对 Python 的历史查询测试。根目录锁只用于这组协议测试，Web 包保持独立。
@@ -76,7 +103,7 @@ Web 使用 Observer 正式交付的[宿主类型 0.2.0](web/src/vendor/ghrah-obs
 
 ## 程序升级与数据
 
-系统包 `ghrah-core` 0.3.0-alpha.0 修订 30 要求同一系列的 Kernel 0.1.0-alpha.0 修订至少为 4。可选包 `core-ability-web` 0.3.0-alpha.0 修订 6 提供 `ability.js` 和[随包图标](web/src/icons/manifest.json)。管理界面和项目应用须同步支持成员修订，旧客户端缺少修订参数时写入会被拒绝。能力服务定义为 [core-abilities.toml](core-abilities.toml)。
+系统包 `ghrah-core` 0.3.0-alpha.0 修订 32 要求同一系列的 Kernel 0.1.0-alpha.0 修订至少为 4。可选包 `core-ability-web` 0.3.0-alpha.0 修订 6 提供 `ability.js` 和[随包图标](web/src/icons/manifest.json)。管理界面和项目应用须同步支持成员修订，旧客户端缺少修订参数时写入会被拒绝。能力服务定义为 [core-abilities.toml](core-abilities.toml)。
 
 本次交付保持 `core.sqlite3` 数据版本 46。程序归档不带实例数据库、外部能力安装根或用户配置。升级沿用原有 `data_dir` 和 `ability_install_root`。切回旧组合前须确认其仍能读取当前数据，保留所有业务记录与授权。
 

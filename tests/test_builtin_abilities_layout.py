@@ -15,6 +15,7 @@ EXPECTED_PACKAGES = {
     "core_payload": ("ghrah.core", "0.5.0"),
     "core_complete": ("ghrah.core", "0.6.0"),
     "ability_builder": ("ghrah.ability-builder", "0.1.1"),
+    "ability_builder_zip": ("ghrah.ability-builder", "0.1.2"),
     "cluster": ("ghrah.cluster", "0.1.0"),
     "core": ("ghrah.core", "0.1.0"),
     "core_managed_discovery": ("ghrah.core", "0.2.0"),

@@ -5,9 +5,10 @@ from functools import reduce
 from operator import or_
 from typing import Annotated, Any, Literal, Optional
 
-from ghrah.legacy.ability.package.errors import ManifestValidationError
-from ghrah.legacy.ability.package.operation_schema import strip_schema_metadata
 from pydantic import ConfigDict, Field, create_model
+
+from .errors import ManifestValidationError
+from .operation_schema import strip_schema_metadata
 
 TYPES = {"bool": bool, "int": int, "float": float, "str": str, "Any": Any}
 CONTAINERS = {"dict": dict, "list": list, "tuple": tuple, "set": set, "Optional": Optional}
