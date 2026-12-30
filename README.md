@@ -30,7 +30,7 @@ Core 负责 Agent 执行、消息、能力目录和持久化。Python 导入路�
 
 ## 离线构建与安装验证
 
-从独立仓的干净检出根目录执行。构建主机为 Linux x86_64，使用 CPython 3.15.2、uv、mei 和 Bubblewrap。将 `python3.15` 与 `mei` 加入 PATH。需要 Web 时另备 Node 26 和 pnpm 12。设置 `KERNEL_WHEEL` 为 Kernel 系统包修订 5 交付的 0.1.0a0 wheel 路径。构建脚本按摘要核验同名 wheel，运行依赖仍允许修订 4。`WHEELS` 为本地依赖目录。准备与 `uv-build-constraints.txt`、`tools/runtime-linux-x86_64.txt` 和 `tools/test-linux-x86_64.txt` 一致的本地 wheel 与离线缓存。Web 构建使用 `web/pnpm-lock.yaml` 锁定的离线依赖。Linux 运行锁使用 PyYAML 6.0.5。将 `OBSERVER_CLIENT` 指向已验收的 `ghrah_observer_client-0.1.0-py3-none-any.whl`，将 `OUTPUT` 设为尚不存在的输出目录。
+从独立仓的干净检出根目录执行。构建主机为 Linux x86_64，使用 CPython 3.15.2、uv、mei、MXC 1.3.0 的 `lxc-exec` 和 Bubblewrap。将 `python3.15`、`mei` 和 `lxc-exec` 加入 PATH。需要 Web 时另备 Node 26 和 pnpm 12。设置 `KERNEL_WHEEL` 为 Kernel 系统包修订 5 交付的 0.1.0a0 wheel 路径。构建脚本按摘要核验同名 wheel，运行依赖仍允许修订 4。`WHEELS` 为本地依赖目录。准备与 `uv-build-constraints.txt`、`tools/runtime-linux-x86_64.txt` 和 `tools/test-linux-x86_64.txt` 一致的本地 wheel 与离线缓存。Web 构建使用 `web/pnpm-lock.yaml` 锁定的离线依赖。Linux 运行锁使用 PyYAML 6.0.5。将 `OBSERVER_CLIENT` 指向已验收的 `ghrah_observer_client-0.1.0-py3-none-any.whl`，将 `OUTPUT` 设为尚不存在的输出目录。
 
 ```sh
 uv run --offline --no-project --python 3.15.2 python -I -B tools/deliver.py \
@@ -39,7 +39,7 @@ uv run --offline --no-project --python 3.15.2 python -I -B tools/deliver.py \
 (cd "$OUTPUT" && sha256sum -c SHA256SUMS)
 ```
 
-只验无界面运行包时去掉 `--with-web` 和 `--observer-client` 两个选项，此时不需要 Node 或 Observer。两个选项可单独启用。开发快照需显式指定 `--development`。两份配方也可以分别调用 `mei recipe build .` 和 `mei recipe build web`，用各自的 `--out` 指定不同目录。
+只验无界面运行包时去掉 `--with-web` 和 `--observer-client` 两个选项，此时不需要 Node 或 Observer。两个选项可单独启用。开发快照需显式指定 `--development`。两份配方也可以分别调用 `mei recipe build . --target linux-x86_64` 和 `mei recipe build web --target linux-x86_64`，用各自的 `--out` 指定不同目录。
 
 脚本核验 Kernel 摘要、wheel 元数据、能力定义与依赖。在空环境安装运行依赖与两个 wheel，检查无桌面导入，再安装测试依赖运行完整 Python 测试。通过后输出系统包、Core wheel、服务定义、Python 接口清单、样本、mei 记录与 `receipt.json`。回执记录源码提交、目标、程序包修订、数据版本和文件摘要。
 

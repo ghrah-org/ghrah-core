@@ -14,6 +14,7 @@ from email import message_from_bytes
 from pathlib import Path
 from zipfile import ZipFile
 
+TARGET = "linux-x86_64"
 PROJECT = Path(__file__).resolve().parents[1]
 KERNEL_WHEEL = "482c59b6f54e170ac9f2bcc846c74bdbfe73524d7f3f3f5e35801ea1d7e52db7"
 OBSERVER_CLIENT = "985553ba3dc6f39db61b709f4c2e9a7d265f133db41b1c0802e9ae20700e38ca"
@@ -41,10 +42,10 @@ def _commit() -> str:
 def _build(project: Path, work: Path, output: Path, source: str | None) -> dict:
     folder = work / ("core" if project == PROJECT else "web")
     flags = [] if source else ["--development"]
-    _run(work, "mei", "recipe", "build", project, "--out", folder, *flags)
+    _run(work, "mei", "recipe", "build", project, "--target", TARGET, "--out", folder, *flags)
     info = json.loads((folder / "build.json").read_bytes())
     if (
-        info["target"] != "linux-x86_64"
+        info["target"] != TARGET
         or not info["offline"]
         or info["source_mode"] != ("commit" if source else "development")
         or (source and {s["commit"] for s in info["sources"].values()} != {source})
@@ -208,7 +209,7 @@ def main() -> None:
         receipt = {
             "schema": 1,
             "source": source,
-            "target": "linux-x86_64",
+            "target": TARGET,
             "source_mode": "development" if args.development else "commit",
             "kernel_wheel_sha256": KERNEL_WHEEL,
             "packages": packages,
