@@ -9,7 +9,8 @@ dependencies = [
 ]
 
 license = "Apache-2.0"
-license-files = ["LICENSES/*"]
+# 图标及其 MIT 许可只随独立的能力界面交付。
+license-files = ["LICENSES/Apache-2.0.txt"]
 
 [build-system]
 requires = ["hatchling"]
