@@ -1,0 +1,27 @@
+format: ghrah.ability-definition
+schema_version: '2'
+identity:
+  namespace: ghrah
+  name: ability-builder
+  version: 0.1.2
+title: Ability Builder
+description: 提供 Ability 包开发指南的 Skill 包。
+members:
+- namespace: ghrah
+  name: ability-builder
+  member: ghrah.ability-builder.ability-package-development-guide
+  type: skill
+  version: null
+  ability_type: kernel
+  data:
+    title: Ability 包开发指南
+    description: 使用 ghrah ability 从源码制作 ZIP，在桌面导入，启用 Skill 并核对授权。
+    tags:
+    - ability
+    - guide
+    - package
+    path: ghrah/ability-builder/skills/ability-package-development-guide/SKILL.md
+    media_type: text/markdown
+    assets: {}
+    references: {}
+    scripts: {}
