@@ -23,6 +23,7 @@ __all__ = [
     "ensure_portable_tree",
     "is_reserved_windows_name",
     "nfc",
+    "is_link",
 ]
 
 MAX_SEGMENT_BYTES = 255
@@ -149,11 +150,12 @@ def _check_text_source(rel: str, data: bytes) -> None:
         )
 
 
-def ensure_portable_tree(root: Path) -> list[tuple[str, Path]]:
+def ensure_portable_tree(root: Path, *, check_text: bool = True) -> list[tuple[str, Path]]:
     """枚举包文件并执行磁盘侧可移植检查（链接/junction、普通文件、编码）。
 
     Args:
         root: 源包根目录。
+        check_text: 作者侧先核对路径，再在临时副本规范化文本。
 
     Returns:
         ``(nfc 相对路径, 绝对路径)`` 列表，按 NFC 码点升序。
@@ -163,7 +165,11 @@ def ensure_portable_tree(root: Path) -> list[tuple[str, Path]]:
     """
     entries: list[tuple[str, Path]] = []
     seen: dict[str, str] = {}
-    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+
+    def reject_unreadable(error: OSError) -> None:
+        raise PathRuleError(f"目录不可读: {error.filename}") from error
+
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False, onerror=reject_unreadable):
         kept: list[str] = []
         for name in dirnames:
             _reject_link(Path(dirpath) / name)
@@ -180,7 +186,7 @@ def ensure_portable_tree(root: Path) -> list[tuple[str, Path]]:
             info = full.lstat()
             if not stat.S_ISREG(info.st_mode):
                 raise PathRuleError(f"非普通文件: {full}")
-            if full.suffix.lower() in _TEXT_SUFFIXES:
+            if check_text and full.suffix.lower() in _TEXT_SUFFIXES:
                 _check_text_source(rel, full.read_bytes())
             normalized = nfc(rel)
             folded = normalized.casefold()
@@ -193,8 +199,31 @@ def ensure_portable_tree(root: Path) -> list[tuple[str, Path]]:
     return sorted(entries)
 
 
+def is_link(path: str | Path) -> bool:
+    """符号链接、Windows junction 或不可判定项一律按链接处理。
+
+    不调用 ``resolve()``，也不跟随链接；不存在返回 ``False``（不存在不是链接）。
+    """
+    target = Path(path)
+    try:
+        info = target.lstat()
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    if stat.S_ISLNK(info.st_mode):
+        return True
+    isjunction = getattr(os.path, "isjunction", None)
+    if isjunction is not None:
+        try:
+            return bool(isjunction(target))
+        except OSError:
+            return True
+    return False
+
+
 def _reject_link(path: Path) -> bool:
     """链接/junction 一律拒绝；返回是否为链接（供 dirnames 过滤）。"""
-    if path.is_symlink() or (hasattr(os.path, "isjunction") and os.path.isjunction(path)):
+    if is_link(path):
         raise PathRuleError(f"拒绝符号链接/junction: {path}")
     return False

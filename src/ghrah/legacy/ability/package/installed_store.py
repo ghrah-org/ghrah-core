@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import os
 import re
-import stat
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -40,6 +39,8 @@ from ghrah.legacy.ability.package.lock import (
     read_lock,
 )
 from ghrah.legacy.ability.package.schema_fields import V1_SEMVER_PATTERN
+
+from .paths import is_link
 
 __all__ = [
     "InstalledPackage",
@@ -87,29 +88,6 @@ def version_sort_key(version: str) -> tuple[int, int, int]:
     """SemVer core 三段的数值排序键（调用方须先确认格式合法）。"""
     major, minor, patch = version.split(".")
     return int(major), int(minor), int(patch)
-
-
-def is_link(path: str | Path) -> bool:
-    """符号链接、Windows junction 或不可判定项一律按链接处理。
-
-    不调用 ``resolve()``，也不跟随链接；不存在返回 ``False``（不存在不是链接）。
-    """
-    target = Path(path)
-    try:
-        info = target.lstat()
-    except FileNotFoundError:
-        return False
-    except OSError:
-        return True
-    if stat.S_ISLNK(info.st_mode):
-        return True
-    isjunction = getattr(os.path, "isjunction", None)
-    if isjunction is not None:
-        try:
-            return bool(isjunction(target))
-        except OSError:
-            return True
-    return False
 
 
 def _child_directories(directory: Path) -> list[str]:

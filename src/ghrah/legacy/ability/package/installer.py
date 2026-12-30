@@ -20,7 +20,6 @@ from ghrah.legacy.ability.package.digest import (
     tree_digest,
 )
 from ghrah.legacy.ability.package.import_mcp import (
-    RESERVED,
     McpDeclaration,
     create_mcp_snapshot,
 )
@@ -34,7 +33,6 @@ from ghrah.legacy.ability.package.lock import (
     read_lock,
     write_lock,
 )
-from ghrah.legacy.ability.package.paths import check_relative_path
 from ghrah.legacy.ability.package.sources import (
     PackageVersion,
     _validate_content,
@@ -47,6 +45,8 @@ from ghrah.legacy.errors import CoreError
 from ghrah.legacy.persistence.file_lock import file_lock
 from mcp.types import Tool
 
+from .content_validation import validate_index, validate_namespace
+
 
 @dataclass(frozen=True, slots=True)
 class PreparedPackage:
@@ -57,47 +57,10 @@ class PreparedPackage:
     lock: InstallLock
 
 
-def _indexed_files(definition: AbilityDefinition, files: dict[str, str]) -> None:
-    expected = {"ability.yaml"}
-    for key, operation in definition.operations.items():
-        if operation.mcp is not None:
-            continue
-        if (
-            key in RESERVED
-            or operation.entry is None
-            or operation.entry.path != f"operations/{key}.py"
-        ):
-            raise ValueError("Operation 键或实现路径无效")
-        expected.add(operation.entry.path)
-    for skill in definition.skills.values():
-        expected.add(check_relative_path(skill.body.path, what="Skill 正文"))
-        for resources in (skill.assets, skill.references, skill.scripts):
-            expected.update(
-                check_relative_path(item.path, what="Skill 资源") for item in resources.values()
-            )
-    if not expected <= files.keys():
-        raise ValueError("包缺少定义中声明的文件")
-    for path in files.keys() - expected:
-        top, _, rest = path.partition("/")
-        if path.lower().endswith(".lock.yaml") or top in {
-            "skills",
-            "skill",
-            "SKILL.md",
-            "references",
-            "assets",
-            "scripts",
-        }:
-            raise ValueError("包包含额外的技能文件或安装记录")
-        if top == "operations" and not (
-            rest.startswith("_") and rest.endswith(".py") and "/" not in rest
-        ):
-            raise ValueError("包包含未声明的 Operation 文件")
-
-
 def _prepare(source: Path, definition: AbilityDefinition, filename: str) -> PreparedPackage:
     identity = definition.identity
     files = collect_files(source)
-    _indexed_files(definition, files)
+    validate_index(definition, files)
     specs = [
         ToolSpec(key, op.description, op.input_schema)
         for key, op in definition.operations.items()
@@ -147,8 +110,7 @@ def prepare_archive(
         if isinstance(prepared, McpDeclaration):
             return prepared
         source, definition = prepared
-        if definition.identity.namespace in {"ghrah", "mcp"}:
-            raise ValueError("用户导入不能占用发行版或 MCP 保留命名空间")
+        validate_namespace(definition)
         return _prepare(source, definition, filename)
     except ArchiveError as exc:
         code = "UNSUPPORTED_ARCHIVE" if exc.code == "unsupported_format" else "INVALID_PACKAGE"

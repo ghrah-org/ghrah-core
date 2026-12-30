@@ -29,7 +29,7 @@ import re
 from collections.abc import Mapping
 from pathlib import Path
 
-from ghrah.legacy.ability.package.paths import ensure_portable_tree
+from .paths import ensure_portable_tree
 
 __all__ = [
     "DIGEST_ALGORITHM",

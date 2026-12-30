@@ -1,6 +1,5 @@
 """捕获发行版随附的内核件和 v0.2 安装目录中的版本。"""
 
-import hashlib
 import os
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -21,9 +20,10 @@ from ghrah.legacy.ability.package.installed_store import (
     InstalledVersion,
     is_link,
 )
-from ghrah.legacy.ability.package.paths import check_relative_path
 from ghrah.legacy.ability.package.schema_fields import DEFINITION_FILE_NAME
 from ghrah.legacy.ability.records import ToolRef
+
+from .content_validation import read_file, validate_content
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,23 +44,7 @@ class PackageVersion:
 
     def read(self, relative: str) -> bytes:
         """按捕获摘要读取一个包内文件。"""
-        path = check_relative_path(relative, what="能力包文件")
-        expected = (self.files or {}).get(path)
-        if not expected:
-            raise ValueError("能力包文件未登记")
-        target = self.root
-        if target is None or is_link(target):
-            raise ValueError("能力包目录不可用")
-        for segment in path.split("/"):
-            target = target / segment
-            if is_link(target):
-                raise ValueError("能力包文件不可用")
-        if not target.is_file():
-            raise ValueError("能力包文件不可用")
-        data = target.read_bytes()
-        if f"sha256:{hashlib.sha256(data).hexdigest()}" != expected:
-            raise ValueError("能力包文件摘要已改变")
-        return data
+        return read_file(self.root, self.files or {}, relative)
 
     def skill_paths(self) -> dict[ToolRef, str]:
         """返回精确技能引用对应的正文展示路径。"""
@@ -97,22 +81,7 @@ class PackageVersion:
 def _validate_content(version: PackageVersion) -> None:
     definition = version.definition
     assert definition is not None
-    if version.origin == "installed":
-        for operation in definition.operations.values():
-            if operation.entry:
-                version.read(operation.entry.path)
-    for skill in definition.skills.values():
-        version.read(skill.body.path).decode("utf-8")
-        for resource in (
-            *skill.assets.values(),
-            *skill.references.values(),
-            *skill.scripts.values(),
-        ):
-            data = version.read(resource.path)
-            if resource.size is not None and len(data) != resource.size:
-                raise ValueError("技能附件大小与声明不符")
-            if resource.digest and f"sha256:{hashlib.sha256(data).hexdigest()}" != resource.digest:
-                raise ValueError("技能附件摘要与声明不符")
+    validate_content(definition, version.read, operations=version.origin == "installed")
 
 
 def _capture_installed(item: InstalledVersion) -> PackageVersion:

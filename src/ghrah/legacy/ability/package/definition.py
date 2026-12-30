@@ -8,13 +8,15 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from ghrah.legacy.ability.package.errors import ManifestValidationError
-from ghrah.legacy.ability.package.member import (
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from .errors import ManifestValidationError
+from .member import (
     AbilityType,
     Member,
 )
-from ghrah.legacy.ability.package.member_tables import _from_members
-from ghrah.legacy.ability.package.schema_fields import (
+from .member_tables import _from_members
+from .schema_fields import (
     _OPERATION_KEY_PATTERN,
     _RESOURCE_KEY_PATTERN,
     _SKILL_KEY_PATTERN,
@@ -22,8 +24,7 @@ from ghrah.legacy.ability.package.schema_fields import (
     SUPPORTED_SCHEMA_VERSIONS,
     V1_SEMVER_PATTERN,
 )
-from ghrah.legacy.ability.package.yaml_input import load_yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from .yaml_input import load_yaml
 
 
 def parse_definition(raw: str, *, source: str) -> AbilityDefinition:

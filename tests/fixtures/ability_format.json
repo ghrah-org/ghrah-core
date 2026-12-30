@@ -1,0 +1,189 @@
+{
+  "source": {
+    "ability.yaml": "identity: {namespace: demo, name: units, version: 1.0.0}\ntitle: 长度换算\ndescription: 米转厘米\n",
+    "skills/unit-guide/SKILL.md": "---\nname: unit-guide\ndescription: 长度换算\n---\n一米等于一百厘米。\n",
+    "operations/convert.py": "from pydantic import BaseModel, ConfigDict\nfrom ghrah.types.results import ActionOutcome, ActionResult\nTITLE = \"米转厘米\"\nSUMMARY = \"将米换算为厘米\"\n\nclass Input(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")\n    metres: int\n\nclass Output(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")\n    cm: int\n\nasync def execute(call, services):\n    return ActionResult(ActionOutcome.SUCCESS, {\"cm\": call.arguments[\"metres\"] * 100})\n"
+  },
+  "generated": "identity:\n  namespace: demo\n  name: units\n  version: 1.0.0\ntitle: 长度换算\ndescription: 米转厘米\nformat: ghrah.ability-definition\nschema_version: '2'\nmembers:\n- namespace: demo\n  name: units\n  member: demo.units.convert\n  type: operation\n  version: 1.0.0\n  ability_type: external\n  data:\n    title: 米转厘米\n    description: 将米换算为厘米\n    input_schema:\n      additionalProperties: false\n      properties:\n        metres:\n          type: integer\n      required:\n      - metres\n      type: object\n    output_schema:\n      additionalProperties: false\n      properties:\n        cm:\n          type: integer\n      required:\n      - cm\n      type: object\n    tags: []\n    effects: []\n    permissions: {}\n    resources: {}\n    execution:\n      mode: request\n      timeout_ms: 30000\n      cancellation: unsupported\n      on_revoke: drain\n      retry: never\n    expose: true\n    path: demo/units/1.0.0/operations/convert.py\n- namespace: demo\n  name: units\n  member: demo.units.unit-guide\n  type: skill\n  version: 1.0.0\n  ability_type: external\n  data:\n    title: unit-guide\n    description: 长度换算\n    tags: []\n    path: demo/units/1.0.0/skills/unit-guide/SKILL.md\n    media_type: text/markdown\n    assets: {}\n    references: {}\n    scripts: {}\n",
+  "expected": {
+    "regenerated": {
+      "members": [
+        {
+          "ability_type": "external",
+          "data": {
+            "description": "将米换算为厘米",
+            "effects": [],
+            "execution": {
+              "cancellation": "unsupported",
+              "mode": "request",
+              "on_revoke": "drain",
+              "retry": "never",
+              "timeout_ms": 30000
+            },
+            "expose": true,
+            "input_schema": {
+              "additionalProperties": false,
+              "properties": {
+                "metres": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "metres"
+              ],
+              "type": "object"
+            },
+            "output_schema": {
+              "additionalProperties": false,
+              "properties": {
+                "cm": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "cm"
+              ],
+              "type": "object"
+            },
+            "path": "demo/units/1.0.0/operations/convert.py",
+            "permissions": {},
+            "resources": {},
+            "tags": [],
+            "title": "米转厘米"
+          },
+          "member": "demo.units.convert",
+          "name": "units",
+          "namespace": "demo",
+          "type": "operation",
+          "version": "1.0.0"
+        },
+        {
+          "ability_type": "external",
+          "data": {
+            "assets": {},
+            "description": "长度换算",
+            "media_type": "text/markdown",
+            "path": "demo/units/1.0.0/skills/unit-guide/SKILL.md",
+            "references": {},
+            "scripts": {},
+            "tags": [],
+            "title": "unit-guide"
+          },
+          "member": "demo.units.unit-guide",
+          "name": "units",
+          "namespace": "demo",
+          "type": "skill",
+          "version": "1.0.0"
+        }
+      ],
+      "package_digest": "sha256:9b392f938056d3b104e768f5308af28e88836c799d0ce9d9ed31522f1ef09835"
+    },
+    "skill": {
+      "members": [
+        {
+          "ability_type": "external",
+          "data": {
+            "assets": {},
+            "description": "长度换算",
+            "media_type": "text/markdown",
+            "path": "demo/guide/0.1.0/skills/unit-guide/SKILL.md",
+            "references": {
+              "example": {
+                "digest": "sha256:23b8f328c88949ec59037899a71ab8e32086b32815470ee7022976f0843ceffb",
+                "media_type": "text/markdown",
+                "path": "skills/unit-guide/references/example.md",
+                "size": 13
+              }
+            },
+            "scripts": {},
+            "tags": [],
+            "title": "unit-guide"
+          },
+          "member": "demo.guide.unit-guide",
+          "name": "guide",
+          "namespace": "demo",
+          "type": "skill",
+          "version": "0.1.0"
+        }
+      ],
+      "package_digest": "sha256:bed62859778cf980037088ef49401e05a5f171ca1cb60c619e79ea9a5d7ebb48"
+    },
+    "source": {
+      "members": [
+        {
+          "ability_type": "external",
+          "data": {
+            "description": "将米换算为厘米",
+            "effects": [],
+            "execution": {
+              "cancellation": "unsupported",
+              "mode": "request",
+              "on_revoke": "drain",
+              "retry": "never",
+              "timeout_ms": 30000
+            },
+            "expose": true,
+            "input_schema": {
+              "additionalProperties": false,
+              "properties": {
+                "metres": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "metres"
+              ],
+              "type": "object"
+            },
+            "output_schema": {
+              "additionalProperties": false,
+              "properties": {
+                "cm": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "cm"
+              ],
+              "type": "object"
+            },
+            "path": "demo/units/1.0.0/operations/convert.py",
+            "permissions": {},
+            "resources": {},
+            "tags": [],
+            "title": "米转厘米"
+          },
+          "member": "demo.units.convert",
+          "name": "units",
+          "namespace": "demo",
+          "type": "operation",
+          "version": "1.0.0"
+        },
+        {
+          "ability_type": "external",
+          "data": {
+            "assets": {},
+            "description": "长度换算",
+            "media_type": "text/markdown",
+            "path": "demo/units/1.0.0/skills/unit-guide/SKILL.md",
+            "references": {},
+            "scripts": {},
+            "tags": [],
+            "title": "unit-guide"
+          },
+          "member": "demo.units.unit-guide",
+          "name": "units",
+          "namespace": "demo",
+          "type": "skill",
+          "version": "1.0.0"
+        }
+      ],
+      "package_digest": "sha256:c71ab8fe650419fd54b2c704c6891fb0ebd4ae440a355bee21d5f2578dd3e1c6"
+    },
+    "digests": {
+      "missing_dependency": "sha256:8d8bbb2e3e6812cdcbedee37e074bd7a2a71a922e0c78781af9e07506315e4b4",
+      "no_execution": "sha256:27d417d7a6d126360279847299861ad724f28be6dc17743d49194a5dc2c3d143",
+      "stale": "sha256:be47423e3db372054339b4d5f305b83b2b39971f1c9b11d2eba8f32c39598664"
+    }
+  }
+}

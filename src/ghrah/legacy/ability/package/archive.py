@@ -22,10 +22,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from ghrah.legacy.ability.package.installed_store import is_link
-from ghrah.legacy.ability.package.paths import (
+from .paths import (
     PathRuleError,
     check_relative_path,
+    is_link,
 )
 
 __all__ = [

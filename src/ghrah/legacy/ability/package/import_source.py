@@ -5,20 +5,21 @@ import re
 from pathlib import Path
 
 import yaml
-from ghrah.legacy.ability.package.definition import (
+
+from .definition import (
     AbilityDefinition,
     parse_definition,
 )
-from ghrah.legacy.ability.package.digest import file_digest
-from ghrah.legacy.ability.package.errors import ManifestValidationError
-from ghrah.legacy.ability.package.import_mcp import (
+from .digest import file_digest
+from .errors import ManifestValidationError
+from .import_models import model_schema
+from .mcp_declaration import (
     McpDeclaration,
     read_mcp_declaration,
 )
-from ghrah.legacy.ability.package.import_models import model_schema
-from ghrah.legacy.ability.package.operation_schema import strip_schema_metadata
-from ghrah.legacy.ability.package.paths import derive_resource_key
-from ghrah.legacy.ability.package.yaml_input import load_yaml
+from .operation_schema import strip_schema_metadata
+from .paths import derive_resource_key
+from .yaml_input import field_differences, load_yaml
 
 INDEX = "ability.yaml"
 FORMAT = "ghrah.ability-definition"
@@ -108,9 +109,9 @@ def _skill(root: Path, body: Path) -> dict:
     return entry
 
 
-def _source_operation(path: Path) -> dict:
+def _source_operation(path: Path, diagnostics: list[str] | None) -> dict:
     declarations = {}
-    tree = ast.parse(path.read_text(encoding="utf-8"))
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=path.name)
     models = {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
     for node in tree.body:
         targets = (
@@ -137,8 +138,24 @@ def _source_operation(path: Path) -> dict:
     for key, name in (("INPUT_SCHEMA", "Input"), ("OUTPUT_SCHEMA", "Output")):
         if key in declarations:
             declarations[key] = strip_schema_metadata(declarations[key])
+            if diagnostics is not None:
+                try:
+                    inferred = model_schema(models[name]) if name in models else None
+                except ValueError, TypeError, SyntaxError:
+                    inferred = None
+                if inferred is None:
+                    diagnostics.append(f"operations/{path.name}: {name} 仅检查显式索引 {key}")
+                elif any(field_differences(inferred, declarations[key], key)):
+                    raise ManifestValidationError(f"{key} 与 {name} 模型不一致")
         elif name in models:
-            declarations[key] = model_schema(models[name])
+            try:
+                declarations[key] = model_schema(models[name])
+            except (ValueError, TypeError, SyntaxError) as exc:
+                if diagnostics is None:
+                    raise
+                raise ManifestValidationError(
+                    f"{name} 无法静态推导，请简化模型或提供显式 {key}"
+                ) from exc
         else:
             raise ManifestValidationError(f"{path.name} 缺少 {name} 模型和已生成的索引")
     return {
@@ -165,21 +182,53 @@ def _source_operation(path: Path) -> dict:
 def prepare_source(
     unpacked: Path, filename: str
 ) -> tuple[Path, AbilityDefinition] | McpDeclaration:
-    """读取已有定义，或为静态源码与裸 Skill 生成旧版索引。"""
+    """Core 导入入口，保留已有清单。只处理解包后的临时目录。"""
+    return _prepare(unpacked, filename, rebuild=False, diagnostics=[])
+
+
+def rebuild_source(
+    unpacked: Path, filename: str, diagnostics: list[str]
+) -> tuple[Path, AbilityDefinition] | McpDeclaration:
+    """作者入口，强制从临时副本的声明重建成员，并记录静态推导限制。"""
+    return _prepare(unpacked, filename, rebuild=True, diagnostics=diagnostics)
+
+
+def _prepare(
+    unpacked: Path, filename: str, *, rebuild: bool, diagnostics: list[str]
+) -> tuple[Path, AbilityDefinition] | McpDeclaration:
     root = _locate(unpacked)
     _normalize(root)
     index = root / INDEX
     raw = index.read_text(encoding="utf-8") if index.is_file() else ""
-    header = load_yaml(raw) if raw else {}
+    try:
+        header = load_yaml(raw) if raw else {}
+    except (yaml.YAMLError, TypeError, ValueError) as exc:
+        raise ManifestValidationError(f"{INDEX}: {exc}") from exc
     if not isinstance(header, dict):
         raise ManifestValidationError("包定义不是对象")
+    if rebuild:
+        if header.get("origin") == "mcp" and "members" in header:
+            raise ManifestValidationError("MCP 作者声明不能携带工具快照")
+        if "format" in header and header["format"] != FORMAT:
+            raise ManifestValidationError("ability.yaml: format 无效")
+        if "schema_version" in header and header["schema_version"] not in ("1", "2"):
+            raise ManifestValidationError("ability.yaml: 不支持的 schema_version")
+        header.pop("members", None)
     if header.get("origin") == "mcp":
         return read_mcp_declaration(root, header, filename)
     if "members" in header:
         return root, parse_definition(raw, source=filename)
+    if rebuild and "identity" not in header:
+        if not re.fullmatch(r"[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)?", Path(filename).stem):
+            raise ManifestValidationError(
+                "请在 ability.yaml 中声明 identity，或使用 demo.units 形式的目录名"
+            )
     stem = re.sub(r"[-_]v?\d+\.\d+\.\d+$", "", Path(filename).stem)
     segments = [part for part in stem.split(".") if part][:2]
-    namespace, *package_name = [_slug(part) for part in segments or ["package"]]
+    if rebuild and "identity" not in header:
+        namespace, *package_name = segments
+    else:
+        namespace, *package_name = [_slug(part) for part in segments or ["package"]]
     title = (package_name[0] if package_name else namespace).replace("-", " ").title()
     identity = {"namespace": namespace, "version": "0.1.0"}
     if package_name:
@@ -196,15 +245,25 @@ def prepare_source(
         for role in ROLES:
             if (root / role).is_dir():
                 (root / role).rename(target / role)
-    skills = {
-        path.parent.name: _skill(root, path) for path in sorted(root.glob("skills/*/SKILL.md"))
-    }
-    ops = {
-        path.stem: _source_operation(path)
-        for path in sorted(root.glob("operations/*.py"))
-        if not path.name.startswith("_")
-    }
+    skills = {}
+    for path in sorted(root.glob("skills/*/SKILL.md")):
+        try:
+            skills[path.parent.name] = _skill(root, path)
+        except (ValueError, TypeError, yaml.YAMLError) as exc:
+            raise ManifestValidationError(f"{path.relative_to(root).as_posix()}: {exc}") from exc
+    ops = {}
+    for path in sorted(root.glob("operations/*.py")):
+        if path.name.startswith("_"):
+            continue
+        try:
+            ops[path.stem] = _source_operation(path, diagnostics if rebuild else None)
+        except (ValueError, TypeError, SyntaxError) as exc:
+            raise ManifestValidationError(f"operations/{path.name}: {exc}") from exc
     if not skills and not ops:
+        if rebuild:
+            raise ManifestValidationError(
+                "无法重建，请提供 skills/<名称>/SKILL.md 或 operations/*.py"
+            )
         raise ManifestValidationError("压缩包缺少 Skill 或 Operation")
     header.setdefault("identity", identity)
     header.setdefault("title", title)
