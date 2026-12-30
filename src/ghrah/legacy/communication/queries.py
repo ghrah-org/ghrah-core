@@ -367,13 +367,15 @@ def room_tool_statuses(
 def room_model_steps(
     db: sqlite3.Connection, room: RoomAddress, turn_ids: tuple[str, ...]
 ) -> dict[str, list[dict]]:
-    """一个已采用回执对应一步，仅提取公开摘要和本批首个工具前的可见正文。"""
+    """按已采用的回执读取思考文本、摘要和首个工具调用前的正文。"""
     steps: dict[str, list[dict]] = {}
     if not turn_ids:
         return steps
     rows = db.execute(
         """SELECT i.turn_id, c.call_id, c.visible_text,
-                  json_extract(r.payload, '$.thinking_summary') AS summary
+                  json_extract(r.payload, '$.thinking_summary') AS summary,
+                  json_extract(r.payload, '$.reasoning_content') AS reasoning_content,
+                  json_extract(r.payload, '$.reasoning') AS reasoning
            FROM json_each(?) page
            JOIN turns t ON t.turn_id=page.value
            JOIN deliveries d ON d.delivery_id=t.delivery_id
@@ -389,8 +391,18 @@ def room_model_steps(
     for row in rows:
         text = row["visible_text"] or ""
         summary = row["summary"]
-        if text.strip() or isinstance(summary, str):
+        reasoning = {
+            key: row[key]
+            for key in ("reasoning_content", "reasoning")
+            if isinstance(row[key], str) and row[key]
+        }
+        if text.strip() or isinstance(summary, str) or reasoning:
             steps.setdefault(row["turn_id"], []).append(
-                {"before_call": row["call_id"], "text": text, "thinking_summary": summary}
+                {
+                    "before_call": row["call_id"],
+                    "text": text,
+                    "thinking_summary": summary,
+                    **reasoning,
+                }
             )
     return steps

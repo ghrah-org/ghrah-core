@@ -153,6 +153,8 @@ async def test_yaml_client_reads_real_provider(tmp_path):
                     assert read.call_count == max(1, parts)
                     assert all(call.args[0] is core.history for call in read.call_args_list)
                 assert actual == method(core.history, **query)
+                if action == "agent_history_state" and index == 1:
+                    assert actual["state"]["model"]["model_options"]["reasoning_effort"] == "max"
                 if index == 0 or action == "agent_history_turn":
                     assert not parts
                 else:

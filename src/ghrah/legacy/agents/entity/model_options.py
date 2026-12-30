@@ -30,7 +30,7 @@ class ModelOptions(BaseModel):
     tools: bool | None = None
     vision: bool | None = None
     reasoning: bool | None = None
-    reasoning_effort: Literal["low", "medium", "high"] | None = None
+    reasoning_effort: Literal["low", "medium", "high", "max"] | None = None
     temperature: float | None = Field(default=None, ge=0, le=2, allow_inf_nan=False)
     top_p: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
     top_k: int | None = Field(default=None, ge=1, le=2**31 - 1)

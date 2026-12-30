@@ -355,7 +355,7 @@ output:
           title: Reasoning
         reasoning_effort:
           anyOf:
-          - enum: [low, medium, high]
+          - enum: [low, medium, high, max]
             type: string
           - {type: 'null'}
           default: null

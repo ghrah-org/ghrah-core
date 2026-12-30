@@ -108,6 +108,7 @@ test("从四份 YAML 独立构造查询，重组分片后继续翻页", { timeou
           assert.equal(last.events.at(-1).position, result.through)
         }
         if (kind === "state") assert.equal(result.attachments, "references_only")
+        if (kind === "state" && ids === agents[1]) assert.equal(result.state.model.model_options.reasoning_effort, "max")
         if (kind === "turn") assert.equal(result.state, "completed")
         if (kind === "iteration") assert.equal(result.inputs.at(-1).text, "开始")
       }

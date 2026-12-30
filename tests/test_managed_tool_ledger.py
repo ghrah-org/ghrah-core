@@ -66,6 +66,8 @@ async def test_managed_batch_is_exclusive_on_resume_and_does_not_reissue_started
                         ToolCall("second", "read", {"request": "second"}),
                     ),
                     thinking_summary="核对材料",
+                    reasoning_content="对照两个编号",
+                    reasoning="核对顺序",
                 )
             expected = (
                 [{"error": "ABILITY_DENIED"}] * 2
@@ -178,7 +180,13 @@ async def test_managed_batch_is_exclusive_on_resume_and_does_not_reissue_started
         assert settled.reply.text == "完成"
         assert core.messages.room_model_steps(room, (turn_id,)) == {
             turn_id: [
-                {"before_call": "first", "text": "先读取两份材料", "thinking_summary": "核对材料"}
+                {
+                    "before_call": "first",
+                    "text": "先读取两份材料",
+                    "thinking_summary": "核对材料",
+                    "reasoning_content": "对照两个编号",
+                    "reasoning": "核对顺序",
+                }
             ]
         }
         assert not core.messages.room_model_steps(RoomAddress("project", "other"), (turn_id,))

@@ -33,6 +33,7 @@ class _Attempt:
     seq: int = 0
     text: str | None = None
     truncated: bool = False
+    thinking: dict[str, str] = field(default_factory=dict)
     pending: asyncio.Task[None] | None = None
     interested_until: float = 0
 
@@ -70,6 +71,11 @@ class _Attempt:
             and len(text.encode()) <= 8192
             and type(truncated) is bool
         ):
+            self.thinking = {
+                key: value
+                for key in ("reasoning_content", "reasoning", "thinking_summary")
+                if isinstance(value := result.get(key), str) and 0 < len(value.encode()) <= 8192
+            }
             self.seq, self.text, self.truncated = seq, text, truncated
             self.revision = uuid4().hex
 
@@ -115,7 +121,7 @@ class RoomPreviews:
                 attempt.pending.cancel()
 
     def read(self, room: RoomAddress, target: dict) -> dict:
-        """只返回当前代次的可见正文，空版本让观察者立即撤回旧草稿。"""
+        """只返回当前代次的正文与思考片段，空版本让观察者立即撤回旧草稿。"""
         key = target["delivery_id"]
         empty = {"delivery_id": key, "revision": "", "text": None, "truncated": False}
         attempt = self._live.get(key)
@@ -143,4 +149,5 @@ class RoomPreviews:
             "revision": attempt.revision,
             "text": None if target["after"] == attempt.revision else attempt.text,
             "truncated": attempt.truncated,
+            **(attempt.thinking if target["after"] != attempt.revision else {}),
         }

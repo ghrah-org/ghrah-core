@@ -271,6 +271,13 @@ class ProjectTextModel:
             error, text = "INVALID_MODEL_OUTPUT", None
         endpoint, model_name = result.get("endpoint"), result.get("model")
         diagnostic = result.get("diagnostic")
+
+        def reasoning_text(key: str) -> str | None:
+            value = result.get(key)
+            if error is None and isinstance(value, str) and value:
+                return value
+            return None
+
         summary = result.get("thinking_summary")
         return MeteredReply(
             call_id,
@@ -288,6 +295,8 @@ class ProjectTextModel:
             summary
             if error is None and isinstance(summary, str) and len(summary) <= 4096
             else None,
+            reasoning_content=reasoning_text("reasoning_content"),
+            reasoning=reasoning_text("reasoning"),
         )
 
     async def _exchange(

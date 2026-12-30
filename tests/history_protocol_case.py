@@ -54,7 +54,12 @@ async def sample(path: Path):
         agents = []
         for name, prompt in (("short", "原提示"), ("long", "华" * 6200)):
             created, _ = management.create(
-                "owner", request_id=name, name=name, model_endpoint="first", system_prompt=prompt
+                "owner",
+                request_id=name,
+                name=name,
+                model_endpoint="first",
+                system_prompt=prompt,
+                model_options={"reasoning_effort": "max"} if name == "long" else {},
             )
             agent = created["agent_id"]
             core.abilities.grant(agent, ToolRef("ghrah.core", "0.1.0", "conversation"))
