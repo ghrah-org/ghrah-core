@@ -5,7 +5,8 @@ description = "九夏外部能力包静态生成、清单检查与归档预览"
 requires-python = "==3.15.*"
 dependencies = ["pydantic>=2.14,<3", "pyyaml>=6.0.3,<7"]
 license = "Apache-2.0"
-license-files = ["LICENSES/*"]
+# 图标的 MIT 许可只随能力界面交付。
+license-files = ["LICENSES/Apache-2.0.txt"]
 
 [build-system]
 requires = ["hatchling"]
